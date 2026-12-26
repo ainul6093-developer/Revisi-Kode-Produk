@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1976d2">
+    <meta name="description" content="Aplikasi mandiri untuk membaca dan memeriksa daftar kode produk cabang.">
+    <title>Revisi Kode Produk</title>
+    <link rel="stylesheet" href="css/revisi-kode-produk.css">
+    <link rel="stylesheet" href="css/global-input.css">
+</head>
+<body>
+    <header class="rkp-header">
+        <div class="rkp-header-inner">
+            <h1>Revisi Kode Produk</h1>
+        </div>
+    </header>
+
+    <main class="rkp-container">
+        <section class="rkp-card rkp-upload-card" aria-label="Upload file Excel">
+            <div class="rkp-upload-header">
+                <button
+                    id="rkpUploadToggle"
+                    class="rkp-upload-toggle"
+                    type="button"
+                    aria-expanded="false"
+                    aria-controls="rkpUploadPanel">
+                    <span>Upload File Excel</span>
+                    <svg class="rkp-upload-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                    </svg>
+                </button>
+                <button id="rkpResetButton" class="rkp-reset-button" type="button" disabled>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" />
+                    </svg>
+                    Reset
+                </button>
+            </div>
+
+            <div id="rkpUploadPanel" class="rkp-upload-panel" hidden>
+                <button id="rkpSelectFileButton" class="rkp-upload-zone" type="button">
+                    <span class="rkp-upload-icon" aria-hidden="true">
+                        <svg viewBox="0 0 48 48" focusable="false">
+                            <path d="M10 5.5h19l9 9V42H10z" />
+                            <path d="M29 5.5v9h9M24 34V20m-6 6 6-6 6 6" />
+                            <path d="M16 42h16" />
+                        </svg>
+                    </span>
+                    <strong>Pilih File Excel</strong>
+                    <span>Format XLSX atau XLS</span>
+                </button>
+                <input
+                    id="rkpExcelInput"
+                    class="rkp-file-input"
+                    type="file"
+                    accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
+                <div id="rkpFileName" class="rkp-file-name" aria-live="polite" hidden></div>
+                <p id="rkpStatusMessage" class="rkp-status-message" role="status" aria-live="polite"></p>
+            </div>
+        </section>
+
+        <section id="rkpDataSection" class="rkp-data-section" hidden>
+            <div class="rkp-stats-grid">
+                <article class="rkp-stat-card rkp-stat-total">
+                    <span>Total Produk</span>
+                    <strong id="rkpTotalCount">0</strong>
+                </article>
+                <article class="rkp-stat-card rkp-stat-not-updated">
+                    <span>Belum Update</span>
+                    <strong id="rkpNotUpdatedCount">0</strong>
+                </article>
+                <article class="rkp-stat-card rkp-stat-updated">
+                    <span>Sudah Update</span>
+                    <strong id="rkpUpdatedCount">0</strong>
+                </article>
+                <article class="rkp-stat-card rkp-stat-no-code">
+                    <span>Tanpa Kode Baru</span>
+                    <strong id="rkpNoCodeCount">0</strong>
+                </article>
+            </div>
+
+            <section class="rkp-card rkp-control-card" aria-label="Filter dan pencarian produk">
+                <div class="rkp-filter-layout">
+                    <div class="rkp-top-controls">
+                        <div class="rkp-rak-filter">
+                            <button id="rkpRakFilterButton" class="rkp-rak-filter-button" type="button" aria-expanded="false">
+                                <span id="rkpRakFilterText">Semua Rak</span>
+                                <span class="rkp-rak-arrow" aria-hidden="true">▾</span>
+                            </button>
+
+                            <div id="rkpRakPopup" class="rkp-rak-popup" hidden>
+                                <div class="rkp-rak-popup-title">Filter Rak</div>
+                                <div class="rkp-rak-mode">
+                                    <label><input type="radio" name="rkpRakMode" value="all" checked><span>Semua Rak</span></label>
+                                    <label><input type="radio" name="rkpRakMode" value="select"><span>Pilih Rak</span></label>
+                                    <label><input type="radio" name="rkpRakMode" value="range"><span>Rentang Rak</span></label>
+                                </div>
+
+                                <div id="rkpSelectRackArea" class="rkp-rak-option-area" hidden>
+                                    <div class="rkp-rak-option-header">
+                                        <span class="rkp-rak-option-title">Pilih Rak</span>
+                                        <input id="rkpRackSearch" class="rkp-rak-search" type="text" placeholder="🔎 Ketik rak..." autocomplete="off">
+                                    </div>
+                                    <div id="rkpRackList" class="rkp-rak-list"></div>
+                                    <div id="rkpRackSelectedList" class="rkp-rak-selected-list"></div>
+                                </div>
+
+                                <div id="rkpRangeRackArea" class="rkp-rak-option-area" hidden>
+                                    <div class="rkp-range-rak-row">
+                                        <div class="rkp-range-rak-field">
+                                            <label for="rkpRangeFromInput">Mulai</label>
+                                            <input id="rkpRangeFromInput" class="rkp-rak-search rkp-range-search-input" type="text" placeholder="🔎 Ketik rak..." autocomplete="off">
+                                            <div id="rkpRangeFromList" class="rkp-rak-list rkp-range-rak-list"></div>
+                                        </div>
+                                        <div class="rkp-range-rak-field">
+                                            <label for="rkpRangeToInput">Sampai</label>
+                                            <input id="rkpRangeToInput" class="rkp-rak-search rkp-range-search-input" type="text" placeholder="🔎 Ketik rak..." autocomplete="off">
+                                            <div id="rkpRangeToList" class="rkp-rak-list rkp-range-rak-list"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="rkp-rak-popup-footer">
+                                    <button id="rkpCancelRackFilter" class="rkp-rak-cancel" type="button">Batal</button>
+                                    <button id="rkpApplyRackFilter" class="rkp-rak-apply" type="button">Terapkan</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="rkp-single-rak-filter">
+                            <input id="rkpSingleRackInput" class="rkp-single-rak-input" type="text" placeholder="T001" autocomplete="off" aria-label="Filter satu rak" aria-haspopup="listbox" aria-expanded="false">
+                            <div id="rkpSingleRackList" class="rkp-single-rak-list" role="listbox" aria-label="Daftar rak" hidden></div>
+                            <div id="rkpSingleRackWarning" class="rkp-single-rak-warning" hidden>Pilih opsi semua rak dulu</div>
+                        </div>
+
+                        <div class="rkp-status-filter">
+                            <select id="rkpStatusFilter" aria-label="Filter status">
+                                <option value="all">Semua Status</option>
+                                <option value="belum update">Belum Update</option>
+                                <option value="sudah update">Sudah Update</option>
+                                <option value="tanpa kode baru">Tanpa Kode Baru</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="rkp-hidden-copy-row">
+                        <label class="rkp-toggle-control">
+                            <span>Hidden Copy</span>
+                            <span class="rkp-switch">
+                                <input id="rkpHiddenCopyToggle" type="checkbox" aria-checked="false">
+                                <span class="rkp-switch-slider"></span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <label class="rkp-search-wrap" for="rkpSearchInput">
+                    <span class="rkp-search-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7" /><path d="m16 16 5 5" /></svg>
+                    </span>
+                    <input id="rkpSearchInput" class="rkp-search-input" type="text" placeholder="Cari kode / nama produk..." autocomplete="off">
+                    <button id="rkpClearSearch" class="rkp-search-clear" type="button" aria-label="Hapus pencarian" title="Hapus pencarian" hidden>×</button>
+                </label>
+                <div id="rkpItemInfo" class="rkp-item-info">0–0 dari 0 produk</div>
+            </section>
+
+            <section class="rkp-card rkp-table-card" aria-label="Daftar produk">
+                <div class="rkp-table-wrap">
+                    <table class="rkp-table">
+                        <colgroup>
+                            <col class="rkp-col-code-old">
+                            <col class="rkp-col-code-new">
+                            <col class="rkp-col-name-old">
+                            <col class="rkp-col-stock">
+                            <col class="rkp-col-name-new">
+                            <col class="rkp-col-rack">
+                            <col class="rkp-col-status">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th scope="col">Kode Lama<span class="rkp-column-resizer" data-column="0" title="Geser untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Kode Baru<span class="rkp-column-resizer" data-column="1" title="Geser untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Nama Lama<span class="rkp-column-resizer" data-column="2" title="Geser untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Stok<span class="rkp-column-resizer" data-column="3" title="Geser untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Nama Baru<span class="rkp-column-resizer" data-column="4" title="Geser untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Rak<span class="rkp-column-resizer" data-column="5" title="Geser untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Status<span class="rkp-column-resizer" data-column="6" title="Geser untuk mengatur lebar kolom"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="rkpTableBody">
+                            <tr><td colspan="7" class="rkp-empty-cell">Upload file Excel untuk menampilkan data.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="rkp-pagination">
+                    <button id="rkpPrevPage" type="button" disabled aria-label="Halaman sebelumnya">‹</button>
+                    <span id="rkpPageNumber">Halaman 0 / 0</span>
+                    <button id="rkpNextPage" type="button" disabled aria-label="Halaman berikutnya">›</button>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <div id="rkpQuickScroll" class="rkp-quick-scroll" hidden aria-label="Penggulung cepat halaman">
+        <div id="rkpQuickScrollTrack" class="rkp-quick-scroll-track">
+            <button id="rkpQuickScrollThumb" class="rkp-quick-scroll-thumb" type="button" role="slider" aria-label="Geser untuk menggulir halaman" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="js/revisi-kode-produk.js"></script>
+    <script src="js/global-input.js"></script>
+</body>
+</html>
