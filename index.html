@@ -7,7 +7,6 @@
     <meta name="description" content="Aplikasi mandiri untuk membaca dan memeriksa daftar kode produk cabang.">
     <title>Revisi Kode Produk</title>
     <link rel="stylesheet" href="css/revisi-kode-produk.css">
-    <link rel="stylesheet" href="css/global-input.css">
 </head>
 <body>
     <header class="rkp-header">
@@ -152,6 +151,13 @@
                                 <span class="rkp-switch-slider"></span>
                             </span>
                         </label>
+                        <label class="rkp-toggle-control rkp-input-stock-toggle">
+                            <span>Input Stok</span>
+                            <span class="rkp-switch">
+                                <input id="rkpInputStockToggle" type="checkbox" aria-checked="false">
+                                <span class="rkp-switch-slider"></span>
+                            </span>
+                        </label>
                     </div>
                 </div>
 
@@ -172,6 +178,7 @@
                             <col class="rkp-col-code-old">
                             <col class="rkp-col-code-new">
                             <col class="rkp-col-name-old">
+                            <col class="rkp-col-input-stock">
                             <col class="rkp-col-stock">
                             <col class="rkp-col-name-new">
                             <col class="rkp-col-rack">
@@ -181,15 +188,16 @@
                             <tr>
                                 <th scope="col">Kode Lama<span class="rkp-column-resizer" data-column="0" title="Geser untuk mengatur lebar kolom"></span></th>
                                 <th scope="col">Kode Baru<span class="rkp-column-resizer" data-column="1" title="Geser untuk mengatur lebar kolom"></span></th>
-                                <th scope="col">Nama Lama<span class="rkp-column-resizer" data-column="2" title="Geser untuk mengatur lebar kolom"></span></th>
-                                <th scope="col">Stok<span class="rkp-column-resizer" data-column="3" title="Geser untuk mengatur lebar kolom"></span></th>
-                                <th scope="col">Nama Baru<span class="rkp-column-resizer" data-column="4" title="Geser untuk mengatur lebar kolom"></span></th>
-                                <th scope="col">Rak<span class="rkp-column-resizer" data-column="5" title="Geser untuk mengatur lebar kolom"></span></th>
-                                <th scope="col">Status<span class="rkp-column-resizer" data-column="6" title="Geser untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Nama Lama<span class="rkp-column-resizer" data-column="2" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col" class="rkp-input-stock-header" hidden>Input Stok<span class="rkp-column-resizer" data-column="3" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Stok<span class="rkp-column-resizer" data-column="4" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Nama Baru<span class="rkp-column-resizer" data-column="5" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Rak<span class="rkp-column-resizer" data-column="6" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Status<span class="rkp-column-resizer" data-column="7" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
                             </tr>
                         </thead>
                         <tbody id="rkpTableBody">
-                            <tr><td colspan="7" class="rkp-empty-cell">Upload file Excel untuk menampilkan data.</td></tr>
+                            <tr><td colspan="8" class="rkp-empty-cell">Upload file Excel untuk menampilkan data.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -211,6 +219,5 @@
 
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="js/revisi-kode-produk.js"></script>
-    <script src="js/global-input.js"></script>
 </body>
 </html>
