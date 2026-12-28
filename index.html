@@ -11,7 +11,15 @@
 <body>
     <header class="rkp-header">
         <div class="rkp-header-inner">
-            <h1>Revisi Kode Produk</h1>
+            <h1 id="rkpHeaderTitle">Revisi Kode Produk</h1>
+            <div class="rkp-header-actions">
+                <button id="rkpHistoryConfirmButton" class="rkp-history-confirm-button" type="button" hidden>Konfirmasi</button>
+                <button id="rkpHistoryToggle" class="rkp-history-toggle" type="button" aria-label="Buka riwayat sudah update" title="Riwayat Sudah Update">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3.5 11a8.5 8.5 0 1 1 2.4 6M3.5 5.5V11h5.5M12 7v5l3.2 2" />
+                    </svg>
+                </button>
+            </div>
         </div>
     </header>
 
@@ -180,8 +188,8 @@
                             <col class="rkp-col-name-old">
                             <col class="rkp-col-input-stock">
                             <col class="rkp-col-stock">
-                            <col class="rkp-col-name-new">
                             <col class="rkp-col-rack">
+                            <col class="rkp-col-name-new">
                             <col class="rkp-col-status">
                         </colgroup>
                         <thead>
@@ -191,8 +199,8 @@
                                 <th scope="col">Nama Lama<span class="rkp-column-resizer" data-column="2" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
                                 <th scope="col" class="rkp-input-stock-header" hidden>Input Stok<span class="rkp-column-resizer" data-column="3" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
                                 <th scope="col">Stok<span class="rkp-column-resizer" data-column="4" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
-                                <th scope="col">Nama Baru<span class="rkp-column-resizer" data-column="5" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
-                                <th scope="col">Rak<span class="rkp-column-resizer" data-column="6" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Rak<span class="rkp-column-resizer" data-column="5" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Nama Baru<span class="rkp-column-resizer" data-column="6" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
                                 <th scope="col">Status<span class="rkp-column-resizer" data-column="7" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
                             </tr>
                         </thead>
@@ -209,13 +217,83 @@
                 </div>
             </section>
         </section>
-    </main>
 
-    <div id="rkpQuickScroll" class="rkp-quick-scroll" hidden aria-label="Penggulung cepat halaman">
-        <div id="rkpQuickScrollTrack" class="rkp-quick-scroll-track">
-            <button id="rkpQuickScrollThumb" class="rkp-quick-scroll-thumb" type="button" role="slider" aria-label="Geser untuk menggulir halaman" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></button>
-        </div>
-    </div>
+        <section id="rkpHistorySection" class="rkp-history-section" hidden aria-label="Riwayat sudah update">
+            <details id="rkpHistorySummaryDropdown" class="rkp-summary-dropdown rkp-history-summary-dropdown">
+                <summary class="rkp-summary-dropdown-header">
+                    <span class="rkp-summary-dropdown-label">Rincian Riwayat</span>
+                    <span class="rkp-summary-dropdown-chevron" aria-hidden="true">⌄</span>
+                </summary>
+                <div class="rkp-history-stats-grid">
+                    <article class="rkp-stat-card rkp-stat-total">
+                        <span>Total Riwayat</span>
+                        <strong id="rkpHistoryTotalCount">0</strong>
+                    </article>
+                    <article class="rkp-stat-card rkp-stat-updated">
+                        <span>Sudah Konfirmasi</span>
+                        <strong id="rkpHistoryConfirmedCount">0</strong>
+                    </article>
+                    <article class="rkp-stat-card rkp-stat-not-updated">
+                        <span>Belum Konfirmasi</span>
+                        <strong id="rkpHistoryPendingCount">0</strong>
+                    </article>
+                </div>
+            </details>
+
+            <section class="rkp-card rkp-history-control-card" aria-label="Filter riwayat">
+                <div class="rkp-history-filter-row">
+                    <label class="rkp-history-status-filter">
+                        <span>Filter Status</span>
+                        <select id="rkpHistoryStatusFilter" aria-label="Filter status riwayat">
+                            <option value="all">Semua Status</option>
+                            <option value="confirmed">Sudah Konfirmasi</option>
+                            <option value="pending">Belum Konfirmasi</option>
+                        </select>
+                    </label>
+                    <div id="rkpHistoryItemInfo" class="rkp-item-info">0 dari 0 produk riwayat</div>
+                </div>
+            </section>
+
+            <section class="rkp-card rkp-table-card rkp-history-table-card" aria-label="Daftar riwayat sudah update">
+                <div class="rkp-table-wrap">
+                    <table class="rkp-table rkp-history-table">
+                        <colgroup>
+                            <col class="rkp-history-col-date">
+                            <col class="rkp-history-col-code">
+                            <col class="rkp-history-col-code">
+                            <col class="rkp-history-col-name">
+                            <col class="rkp-history-col-input-stock">
+                            <col class="rkp-history-col-stock">
+                            <col class="rkp-history-col-rack">
+                            <col class="rkp-history-col-name-new">
+                            <col class="rkp-history-col-status">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th scope="col">Tanggal &amp; Waktu<span class="rkp-column-resizer" data-column="0" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Kode Lama<span class="rkp-column-resizer" data-column="1" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Kode Baru<span class="rkp-column-resizer" data-column="2" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Nama Lama<span class="rkp-column-resizer" data-column="3" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Input Stok<span class="rkp-column-resizer" data-column="4" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Stok<span class="rkp-column-resizer" data-column="5" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Rak<span class="rkp-column-resizer" data-column="6" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Nama Baru<span class="rkp-column-resizer" data-column="7" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Status<span class="rkp-column-resizer" data-column="8" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="rkpHistoryTableBody">
+                            <tr><td colspan="9" class="rkp-empty-cell">Belum ada produk yang ditandai sudah update.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="rkp-pagination">
+                    <button id="rkpHistoryPrevPage" type="button" disabled aria-label="Halaman riwayat sebelumnya">‹</button>
+                    <span id="rkpHistoryPageNumber">Halaman 0 / 0</span>
+                    <button id="rkpHistoryNextPage" type="button" disabled aria-label="Halaman riwayat berikutnya">›</button>
+                </div>
+            </section>
+        </section>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="js/revisi-kode-produk.js"></script>
