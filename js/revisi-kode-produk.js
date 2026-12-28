@@ -7,8 +7,11 @@
     const STORE_NAME = "appState";
     const STORE_KEY = "currentDataset";
     const FALLBACK_KEY = "rkp.mandiri.dataset.v2";
+    const HISTORY_STORE_KEY = "manualUpdateHistory";
+    const HISTORY_FALLBACK_KEY = "rkp.mandiri.history.v1";
     const UI_STATE_KEY = "rkp.mandiri.ui-state.v1";
-    const DEFAULT_COLUMN_WIDTHS = [110, 110, 205, 96, 70, 205, 80, 125];
+    const DEFAULT_COLUMN_WIDTHS = [110, 110, 205, 96, 70, 80, 205, 125];
+    const DEFAULT_HISTORY_COLUMN_WIDTHS = [160, 110, 110, 205, 96, 70, 80, 205, 150];
     const DURASI_KEDIP_STOK_MS = 800;
     const JUMLAH_KEDIP_STOK = 5;
 
@@ -47,6 +50,23 @@
     };
 
     const elemen = {
+        headerTitle: document.getElementById("rkpHeaderTitle"),
+        historyToggle: document.getElementById("rkpHistoryToggle"),
+        historyConfirmButton: document.getElementById("rkpHistoryConfirmButton"),
+        historySection: document.getElementById("rkpHistorySection"),
+        historySummaryDropdown: document.getElementById("rkpHistorySummaryDropdown"),
+        historyTotal: document.getElementById("rkpHistoryTotalCount"),
+        historyConfirmed: document.getElementById("rkpHistoryConfirmedCount"),
+        historyPending: document.getElementById("rkpHistoryPendingCount"),
+        historyStatusFilter: document.getElementById("rkpHistoryStatusFilter"),
+        historyItemInfo: document.getElementById("rkpHistoryItemInfo"),
+        historyTable: document.querySelector(".rkp-history-table"),
+        historyTableColumns: Array.from(document.querySelectorAll(".rkp-history-table col")),
+        historyTableHeaders: Array.from(document.querySelectorAll(".rkp-history-table thead th")),
+        historyTableBody: document.getElementById("rkpHistoryTableBody"),
+        historyPrevPage: document.getElementById("rkpHistoryPrevPage"),
+        historyNextPage: document.getElementById("rkpHistoryNextPage"),
+        historyPageNumber: document.getElementById("rkpHistoryPageNumber"),
         uploadToggle: document.getElementById("rkpUploadToggle"),
         uploadPanel: document.getElementById("rkpUploadPanel"),
         resetButton: document.getElementById("rkpResetButton"),
@@ -85,9 +105,9 @@
         search: document.getElementById("rkpSearchInput"),
         clearSearch: document.getElementById("rkpClearSearch"),
         itemInfo: document.getElementById("rkpItemInfo"),
-        table: document.querySelector(".rkp-table"),
-        tableColumns: Array.from(document.querySelectorAll(".rkp-table col")),
-        tableHeaders: Array.from(document.querySelectorAll(".rkp-table thead th")),
+        table: document.querySelector("#rkpDataSection .rkp-table"),
+        tableColumns: Array.from(document.querySelectorAll("#rkpDataSection .rkp-table col")),
+        tableHeaders: Array.from(document.querySelectorAll("#rkpDataSection .rkp-table thead th")),
         tableBody: document.getElementById("rkpTableBody"),
         prevPage: document.getElementById("rkpPrevPage"),
         nextPage: document.getElementById("rkpNextPage"),
@@ -135,11 +155,22 @@
     let daftarRak = [];
     let copiedCells = new Set();
     let completedRows = new Set();
+    let historyConfirmations = new Map();
+    let riwayatPermanen = [];
+    let indeksRiwayatPermanen = new Map();
     let manualStockValues = new Map();
     let inputStockVisible = false;
     let timerSimpanInputStok = null;
     let columnWidths = DEFAULT_COLUMN_WIDTHS.slice();
+    let historyColumnWidths = DEFAULT_HISTORY_COLUMN_WIDTHS.slice();
+    let columnMinWidths = [2, 2, 2, 18, 2, 2, 2, 2];
+    let historyColumnMinWidths = [2, 2, 2, 2, 18, 2, 2, 2, 2];
+    let historyColumnMinWidthsDirty = true;
     let halamanAktif = 1;
+    let historyPage = 1;
+    let historyStatusFilter = "all";
+    let historyViewOpen = false;
+    let historyRowsFiltered = [];
     let kolomSortir = "";
     let arahSortir = 1;
     let modeRak = "all";
@@ -167,6 +198,7 @@
     pulihkanPreferensiTampilan();
     aturVisibilitasKolomInputStok();
     pasangPengurutTabel();
+    pasangPembungkusHeaderTabel();
     pasangEventListener();
     pulihkanDataTersimpan();
 
@@ -184,6 +216,21 @@
         }
 
         elemen.resetButton.addEventListener("click", resetData);
+        elemen.historyToggle.addEventListener("click", toggleTampilanRiwayat);
+        elemen.historyConfirmButton.addEventListener("click", konfirmasiSeluruhRiwayat);
+        elemen.historyStatusFilter.addEventListener("change", function () {
+            historyStatusFilter = this.value;
+            historyPage = 1;
+            renderRiwayat();
+            simpanPreferensiTampilan();
+        });
+        elemen.historyPrevPage.addEventListener("click", function () {
+            pindahHalamanRiwayat(historyPage - 1);
+        });
+        elemen.historyNextPage.addEventListener("click", function () {
+            pindahHalamanRiwayat(historyPage + 1);
+        });
+        elemen.historySummaryDropdown.addEventListener("toggle", simpanPreferensiTampilan);
         elemenTambahStok.confirm.addEventListener("click", konfirmasiTambahStok);
         elemenTambahStok.close.addEventListener("click", tutupPopupTambahStok);
         elemenTambahStok.input.addEventListener("input", function () {
@@ -443,7 +490,18 @@
             if (!event.target.closest(".rkp-single-rak-filter")) tutupSaranRakTunggal();
         });
 
-        document.querySelectorAll(".rkp-column-resizer").forEach(pasangPengubahLebarKolom);
+        document.querySelectorAll("#rkpDataSection .rkp-column-resizer").forEach(function (handle) {
+            pasangPengubahLebarKolom(handle);
+        });
+        document.querySelectorAll(".rkp-history-table .rkp-column-resizer").forEach(function (handle) {
+            pasangPengubahLebarKolom(handle, {
+                history: true,
+                widths: historyColumnWidths,
+                columns: elemen.historyTableColumns,
+                table: elemen.historyTable,
+                body: elemen.historyTableBody
+            });
+        });
     }
 
     function aturPanelUpload(buka) {
@@ -478,6 +536,10 @@
             inputStockVisible: elemen.inputStockToggle.checked,
             search: elemen.search.value,
             columnWidths: columnWidths.slice(),
+            columnOrderVersion: 2,
+            historyColumnWidths: historyColumnWidths.slice(),
+            historyStatusFilter: historyStatusFilter,
+            historySummaryDropdownOpen: elemen.historySummaryDropdown.open,
             sortColumn: kolomSortir,
             sortDirection: arahSortir,
             page: halamanAktif,
@@ -501,6 +563,12 @@
         if (elemen.summaryDropdown) {
             elemen.summaryDropdown.open = preferensiTampilan.summaryDropdownOpen === true;
         }
+        elemen.historySummaryDropdown.open = preferensiTampilan.historySummaryDropdownOpen === true;
+        historyStatusFilter = ["all", "confirmed", "pending"].includes(preferensiTampilan.historyStatusFilter)
+            ? preferensiTampilan.historyStatusFilter
+            : "all";
+        elemen.historyStatusFilter.value = historyStatusFilter;
+        historyColumnWidths = validasiLebarRiwayat(preferensiTampilan.historyColumnWidths);
 
         modeRak = ["all", "select", "range"].includes(preferensiTampilan.modeRak)
             ? preferensiTampilan.modeRak
@@ -531,7 +599,12 @@
         elemen.rangeFromInput.value = rakRangeFrom;
         elemen.rangeToInput.value = rakRangeTo;
         columnWidths = validasiLebarKolom(preferensiTampilan.columnWidths);
-        kolomSortir = ["namaLama", "rak"].includes(preferensiTampilan.sortColumn)
+        if (preferensiTampilan.columnOrderVersion !== 2 && Array.isArray(preferensiTampilan.columnWidths) && preferensiTampilan.columnWidths.length === 8) {
+            const nameWidth = columnWidths[5];
+            columnWidths[5] = columnWidths[6];
+            columnWidths[6] = nameWidth;
+        }
+        kolomSortir = ["namaLama", "stok", "rak"].includes(preferensiTampilan.sortColumn)
             ? preferensiTampilan.sortColumn
             : "";
         arahSortir = Number(preferensiTampilan.sortDirection) === -1 ? -1 : 1;
@@ -545,8 +618,31 @@
 
     function pasangPengurutTabel() {
         pasangTombolSortir(elemen.tableHeaders[2], "namaLama", "Nama Lama");
-        pasangTombolSortir(elemen.tableHeaders[6], "rak", "Rak");
+        pasangTombolSortir(elemen.tableHeaders[4], "stok", "Stok");
+        pasangTombolSortir(elemen.tableHeaders[5], "rak", "Rak");
         perbaruiIkonUrutTabel();
+    }
+
+    function pasangPembungkusHeaderTabel() {
+        elemen.tableHeaders.concat(elemen.historyTableHeaders).forEach(function (header) {
+            if (!header || header.querySelector(".rkp-sort-button, .rkp-header-label")) return;
+            const labelNode = Array.from(header.childNodes).find(function (node) {
+                return node.nodeType === Node.TEXT_NODE && node.textContent.trim();
+            });
+            if (!labelNode) return;
+
+            const label = document.createElement("span");
+            label.className = "rkp-header-label";
+            label.textContent = labelNode.textContent.trim();
+            labelNode.replaceWith(label);
+        });
+    }
+
+    function buatTeksSel(value) {
+        const label = document.createElement("span");
+        label.className = "rkp-cell-text";
+        label.textContent = value;
+        return label;
     }
 
     function pasangTombolSortir(header, key, label) {
@@ -562,7 +658,7 @@
         button.dataset.sortKey = key;
         button.title = "Urutkan " + label + " A–Z / Z–A";
         button.setAttribute("aria-label", "Urutkan " + label);
-        button.innerHTML = label + ' <span aria-hidden="true">↕</span>';
+        button.innerHTML = '<span class="rkp-sort-label">' + label + '</span><span class="rkp-sort-arrow" aria-hidden="true">↕</span>';
         button.addEventListener("click", function (event) {
             event.preventDefault();
             event.stopPropagation();
@@ -590,14 +686,15 @@
             const button = header.querySelector(".rkp-sort-button");
             if (!button) return;
             const key = button.dataset.sortKey;
-            const arrow = button.querySelector("span");
+            const arrow = button.querySelector(".rkp-sort-arrow");
             arrow.textContent = kolomSortir === key
                 ? (arahSortir === 1 ? "↑" : "↓")
                 : "↕";
-            const label = key === "rak" ? "Rak" : "Nama Lama";
+            const label = key === "rak" ? "Rak" : (key === "stok" ? "Stok" : "Nama Lama");
+            const urutan = key === "stok" ? (arahSortir === 1 ? "kecil ke besar" : "besar ke kecil") : (arahSortir === 1 ? "A sampai Z" : "Z sampai A");
             button.setAttribute("aria-label", kolomSortir === key
-                ? label + (arahSortir === 1 ? " terurut A sampai Z" : " terurut Z sampai A")
-                : "Urutkan " + label + " A sampai Z");
+                ? label + " terurut " + urutan
+                : "Urutkan " + label + " " + (key === "stok" ? "kecil ke besar" : "A sampai Z"));
         });
     }
 
@@ -669,10 +766,13 @@
             rows: dataProduk,
             copiedCells: Array.from(copiedCells),
             completedRows: Array.from(completedRows),
+            historyConfirmations: Array.from(historyConfirmations.entries()),
             manualStockValues: Array.from(manualStockValues.entries()),
             hiddenCopyEnabled: elemen.hiddenCopyToggle.checked,
             inputStockVisible: elemen.inputStockToggle.checked,
             columnWidths: columnWidths.slice(),
+            historyColumnWidths: historyColumnWidths.slice(),
+            columnOrderVersion: 2,
             fileName: fileAktif,
             sheetName: sheetAktif,
             savedAt: Date.now()
@@ -724,6 +824,156 @@
         }
     }
 
+    /* =========================================
+       RIWAYAT MANUAL — TERPISAH DARI DATA EXCEL AKTIF
+    ========================================= */
+    async function bacaRiwayatPermanen() {
+        try {
+            const record = await jalankanTransaksi("readonly", function (store) {
+                return store.get(HISTORY_STORE_KEY);
+            });
+            if (record && Array.isArray(record.items)) return record.items;
+        } catch (error) {
+            console.warn("Riwayat IndexedDB tidak dapat dibaca, mencoba penyimpanan cadangan.", error);
+        }
+
+        try {
+            const fallback = localStorage.getItem(HISTORY_FALLBACK_KEY);
+            if (!fallback) return [];
+            const record = JSON.parse(fallback);
+            return record && Array.isArray(record.items) ? record.items : [];
+        } catch (error) {
+            console.warn("Riwayat cadangan lokal tidak dapat dibaca.", error);
+            return [];
+        }
+    }
+
+    async function simpanRiwayatPermanen() {
+        const payload = {
+            version: 1,
+            items: riwayatPermanen,
+            savedAt: Date.now()
+        };
+
+        try {
+            await jalankanTransaksi("readwrite", function (store) {
+                return store.put(payload, HISTORY_STORE_KEY);
+            });
+            try {
+                localStorage.removeItem(HISTORY_FALLBACK_KEY);
+            } catch (error) {
+                // IndexedDB sudah menyimpan riwayat; localStorage hanya cadangan.
+            }
+            return true;
+        } catch (error) {
+            try {
+                localStorage.setItem(HISTORY_FALLBACK_KEY, JSON.stringify(payload));
+                return true;
+            } catch (fallbackError) {
+                console.error("Gagal menyimpan riwayat manual:", error, fallbackError);
+                return false;
+            }
+        }
+    }
+
+    function buatKunciRiwayatProduk(product) {
+        const kodeLama = normalisasiHeader(teks(product.kodeLama));
+        const namaLama = normalisasiHeader(teks(product.namaLama));
+        const kodeBaru = normalisasiHeader(teks(product.kodeBaru));
+        if (kodeLama) return "lama:" + kodeLama;
+        return "baru:" + kodeBaru + "|nama:" + namaLama;
+    }
+
+    function bangunIndeksRiwayat() {
+        indeksRiwayatPermanen = new Map();
+        riwayatPermanen.forEach(function (item, index) {
+            if (item && item.key) indeksRiwayatPermanen.set(item.key, index);
+        });
+    }
+
+    function cariEntriRiwayat(product) {
+        const key = buatKunciRiwayatProduk(product);
+        const index = indeksRiwayatPermanen.get(key);
+        return index === undefined ? null : riwayatPermanen[index];
+    }
+
+    function simpanEntriRiwayatProduk(product, confirmedAt, inputStockValue) {
+        const key = buatKunciRiwayatProduk(product);
+        const id = String(product.id);
+        const existingIndex = indeksRiwayatPermanen.get(key);
+        const existing = existingIndex === undefined ? null : riwayatPermanen[existingIndex];
+        const confirmed = Number(confirmedAt) > 0
+            ? Number(confirmedAt)
+            : (existing && Number(existing.confirmedAt) > 0 ? Number(existing.confirmedAt) : null);
+        const stockValue = typeof inputStockValue === "string"
+            ? inputStockValue
+            : (manualStockValues.has(id) ? String(manualStockValues.get(id)) : (existing ? String(existing.inputStock || "") : ""));
+        const item = {
+            key: key,
+            product: Object.assign({}, product),
+            inputStock: stockValue,
+            confirmedAt: confirmed,
+            markedAt: existing && Number(existing.markedAt) > 0 ? Number(existing.markedAt) : Date.now()
+        };
+
+        if (existingIndex === undefined) {
+            indeksRiwayatPermanen.set(key, riwayatPermanen.length);
+            riwayatPermanen.push(item);
+        } else {
+            riwayatPermanen[existingIndex] = item;
+        }
+        historyColumnMinWidthsDirty = true;
+        return item;
+    }
+
+    function hapusEntriRiwayatPending(product) {
+        const key = buatKunciRiwayatProduk(product);
+        const index = indeksRiwayatPermanen.get(key);
+        if (index === undefined) return false;
+        const item = riwayatPermanen[index];
+        if (Number(item.confirmedAt) > 0) return false;
+        riwayatPermanen.splice(index, 1);
+        bangunIndeksRiwayat();
+        historyColumnMinWidthsDirty = true;
+        return true;
+    }
+
+    function sinkronkanRiwayatKeDataset() {
+        let berubah = false;
+        dataProduk.forEach(function (product) {
+            const id = String(product.id);
+            const existing = cariEntriRiwayat(product);
+            if (existing) {
+                completedRows.add(id);
+                historyConfirmations.set(id, Number(existing.confirmedAt) > 0 ? Number(existing.confirmedAt) : null);
+                if (manualStockValues.has(id)) {
+                    const nilaiAktif = String(manualStockValues.get(id) || "");
+                    if (nilaiAktif !== String(existing.inputStock || "")) {
+                        simpanEntriRiwayatProduk(product, existing.confirmedAt, nilaiAktif);
+                        berubah = true;
+                    }
+                } else if (existing.inputStock !== "") {
+                    manualStockValues.set(id, String(existing.inputStock));
+                }
+                return;
+            }
+
+            if (completedRows.has(id) && normalisasiHeader(product.status) !== "sudah update") {
+                simpanEntriRiwayatProduk(product, historyConfirmations.get(id) || null);
+                berubah = true;
+            }
+        });
+        return berubah;
+    }
+
+    function perbaruiInputStokRiwayat(product, value) {
+        if (!completedRows.has(String(product.id))) return;
+        const existing = cariEntriRiwayat(product);
+        if (!existing) return;
+        simpanEntriRiwayatProduk(product, existing.confirmedAt, value);
+        historyColumnMinWidthsDirty = true;
+    }
+
     async function hapusDataTersimpan() {
         let databaseBersih = false;
         try {
@@ -748,26 +998,69 @@
     }
 
     async function pulihkanDataTersimpan() {
+        riwayatPermanen = await bacaRiwayatPermanen();
+        historyColumnMinWidthsDirty = true;
+        bangunIndeksRiwayat();
+
         const record = await bacaDataTersimpan();
         if (!record) {
             aturPanelUpload(true);
+            renderRiwayat();
             return;
         }
 
         dataProduk = record.rows;
         copiedCells = new Set(Array.isArray(record.copiedCells) ? record.copiedCells : []);
         completedRows = new Set(Array.isArray(record.completedRows) ? record.completedRows.map(String) : []);
+        historyConfirmations = new Map(Array.isArray(record.historyConfirmations) ? record.historyConfirmations : []);
         manualStockValues = new Map(Array.isArray(record.manualStockValues) ? record.manualStockValues : []);
+
+        completedRows.forEach(function (id) {
+            const product = dataProduk.find(function (row) { return String(row.id) === id; });
+            if (product && normalisasiHeader(product.status) !== "sudah update" && !historyConfirmations.has(id)) {
+                historyConfirmations.set(id, null);
+            }
+        });
+
         if (!Array.isArray(record.copiedCells) && Array.isArray(record.hiddenCodes)) {
             record.hiddenCodes.forEach(function (kode) {
                 const product = dataProduk.find(function (row) { return teks(row.kodeLama) === String(kode); });
                 if (product) copiedCells.add(kunciSel(product, "kodeLama"));
             });
         }
-        columnWidths = validasiLebarKolom(
-            preferensiTampilan && Array.isArray(preferensiTampilan.columnWidths)
-                ? preferensiTampilan.columnWidths
-                : record.columnWidths
+
+        // Migrasi status manual dari penyimpanan Update 18 ke riwayat permanen terpisah.
+        let riwayatBerubah = false;
+        completedRows.forEach(function (id) {
+            const product = dataProduk.find(function (row) { return String(row.id) === id; });
+            if (!product || normalisasiHeader(product.status) === "sudah update") return;
+            if (!cariEntriRiwayat(product)) {
+                simpanEntriRiwayatProduk(product, historyConfirmations.get(id) || null);
+                riwayatBerubah = true;
+            }
+        });
+
+        // Riwayat yang sudah disimpan tetap mengunci produk ketika file yang sama dibuka lagi.
+        const jumlahSebelumSinkron = completedRows.size;
+        const riwayatDisinkronkan = sinkronkanRiwayatKeDataset();
+        if (riwayatBerubah || riwayatDisinkronkan) await simpanRiwayatPermanen();
+
+        const lebarTersimpan = preferensiTampilan && Array.isArray(preferensiTampilan.columnWidths)
+            ? preferensiTampilan.columnWidths
+            : record.columnWidths;
+        columnWidths = validasiLebarKolom(lebarTersimpan);
+        const versiUrutanKolom = preferensiTampilan && preferensiTampilan.columnOrderVersion
+            ? preferensiTampilan.columnOrderVersion
+            : (record.columnOrderVersion || 1);
+        if (versiUrutanKolom !== 2 && Array.isArray(lebarTersimpan) && lebarTersimpan.length === 8) {
+            const nameWidth = columnWidths[5];
+            columnWidths[5] = columnWidths[6];
+            columnWidths[6] = nameWidth;
+        }
+        historyColumnWidths = validasiLebarRiwayat(
+            preferensiTampilan && Array.isArray(preferensiTampilan.historyColumnWidths)
+                ? preferensiTampilan.historyColumnWidths
+                : record.historyColumnWidths
         );
         elemen.hiddenCopyToggle.checked = preferensiTampilan && typeof preferensiTampilan.hiddenCopyEnabled === "boolean"
             ? preferensiTampilan.hiddenCopyEnabled
@@ -782,6 +1075,10 @@
         sheetAktif = record.sheetName || "";
         tampilkanDataSetelahBaca();
         aturPanelUpload(false);
+
+        // Simpan migrasi relasi riwayat ke ID baris terbaru bila dataset punya status manual.
+        if (jumlahSebelumSinkron !== completedRows.size) await simpanDataTersimpan();
+        renderRiwayat();
     }
 
     /* =========================================
@@ -841,9 +1138,12 @@
             dataProduk = hasil.rows;
             copiedCells.clear();
             completedRows.clear();
+            historyConfirmations.clear();
             manualStockValues.clear();
             fileAktif = file.name;
             sheetAktif = hasil.sheetName;
+            const riwayatDisinkronkan = sinkronkanRiwayatKeDataset();
+            if (riwayatDisinkronkan) await simpanRiwayatPermanen();
 
             const berhasilDisimpan = await simpanDataTersimpan();
             if (!berhasilDisimpan) {
@@ -1002,6 +1302,7 @@
         });
         buatDaftarRak();
         renderRakTerpilih();
+        perbaruiBatasMinimumKolomUtama();
         applyColumnWidths();
         aturVisibilitasKolomInputStok();
         perbaruiIkonUrutTabel();
@@ -1302,9 +1603,14 @@
             const gabungan = [row.kodeLama, row.kodeBaru, row.namaLama, row.stok, row.namaBaru, row.rak, statusEfektif(row)].join(" ");
             return normalisasi(gabungan).includes(kata);
         });
-        if (kolomSortir === "namaLama" || kolomSortir === "rak") {
-            const field = kolomSortir === "rak" ? "rak" : "namaLama";
+        if (["namaLama", "stok", "rak"].includes(kolomSortir)) {
+            const field = kolomSortir;
             dataTampil.sort(function (a, b) {
+                if (field === "stok") {
+                    const nilaiA = angkaStokUntukUrut(a.stok);
+                    const nilaiB = angkaStokUntukUrut(b.stok);
+                    return (nilaiA - nilaiB) * arahSortir;
+                }
                 const hasil = teks(a[field]).localeCompare(
                     teks(b[field]),
                     "id",
@@ -1318,6 +1624,11 @@
         tampilkanRingkasan();
         renderTabel();
         simpanPreferensiTampilan();
+    }
+
+    function angkaStokUntukUrut(value) {
+        const angka = Number(String(value || "").replace(/\./g, "").replace(",", ".").replace(/[^0-9.-]/g, ""));
+        return Number.isFinite(angka) ? angka : Number.NEGATIVE_INFINITY;
     }
 
     function renderTabel() {
@@ -1350,6 +1661,193 @@
         elemen.nextPage.disabled = halamanAktif >= totalHalaman || !total;
     }
 
+    function toggleTampilanRiwayat() {
+        if (!dataProduk.length && !riwayatPermanen.length) {
+            showAppAlert("Belum ada riwayat produk yang ditandai sudah update.", {
+                title: "Riwayat Belum Tersedia",
+                type: "info"
+            });
+            return;
+        }
+
+        historyViewOpen = !historyViewOpen;
+        const uploadCard = document.querySelector(".rkp-upload-card");
+        uploadCard.hidden = historyViewOpen;
+        elemen.dataSection.hidden = historyViewOpen || !dataProduk.length;
+        elemen.historySection.hidden = !historyViewOpen;
+        elemen.headerTitle.textContent = historyViewOpen ? "Riwayat Sudah Update" : "Revisi Kode Produk";
+        elemen.historyConfirmButton.hidden = !historyViewOpen;
+        elemen.historyToggle.setAttribute("aria-label", historyViewOpen ? "Kembali ke daftar produk" : "Buka riwayat sudah update");
+        elemen.historyToggle.title = historyViewOpen ? "Kembali" : "Riwayat Sudah Update";
+        elemen.historyToggle.innerHTML = historyViewOpen
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12" /></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11a8.5 8.5 0 1 1 2.4 6M3.5 5.5V11h5.5M12 7v5l3.2 2" /></svg>';
+
+        if (historyViewOpen) {
+            historyPage = 1;
+            renderRiwayat();
+        }
+    }
+
+    function ambilDataRiwayat() {
+        return riwayatPermanen
+            .slice()
+            .sort(function (a, b) { return Number(b.markedAt || 0) - Number(a.markedAt || 0); })
+            .map(function (item) {
+                return {
+                    product: item.product,
+                    inputStock: String(item.inputStock || ""),
+                    confirmedAt: Number(item.confirmedAt) > 0 ? Number(item.confirmedAt) : null,
+                    key: item.key
+                };
+            });
+    }
+
+    function renderRiwayat() {
+        const semua = ambilDataRiwayat();
+        const totalConfirmed = semua.filter(function (item) { return Number(item.confirmedAt) > 0; }).length;
+        const totalPending = semua.length - totalConfirmed;
+
+        elemen.historyTotal.textContent = formatAngka(semua.length);
+        elemen.historyConfirmed.textContent = formatAngka(totalConfirmed);
+        elemen.historyPending.textContent = formatAngka(totalPending);
+        elemen.historyConfirmButton.disabled = totalPending === 0;
+
+        historyRowsFiltered = semua.filter(function (item) {
+            if (historyStatusFilter === "confirmed") return Number(item.confirmedAt) > 0;
+            if (historyStatusFilter === "pending") return !(Number(item.confirmedAt) > 0);
+            return true;
+        });
+
+        const total = historyRowsFiltered.length;
+        const totalHalaman = Math.max(1, Math.ceil(total / BARIS_PER_HALAMAN));
+        historyPage = Math.min(Math.max(1, historyPage), totalHalaman);
+        const awal = (historyPage - 1) * BARIS_PER_HALAMAN;
+        const potongan = historyRowsFiltered.slice(awal, awal + BARIS_PER_HALAMAN);
+        const fragment = document.createDocumentFragment();
+
+        if (!potongan.length) {
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+            cell.colSpan = 9;
+            cell.className = "rkp-empty-cell";
+            cell.textContent = semua.length
+                ? "Tidak ada produk pada filter status ini."
+                : "Belum ada produk yang ditandai sudah update oleh pengguna.";
+            row.appendChild(cell);
+            fragment.appendChild(row);
+        } else {
+            potongan.forEach(function (item) {
+                fragment.appendChild(buatBarisRiwayat(item));
+            });
+        }
+
+        elemen.historyTableBody.replaceChildren(fragment);
+        if (historyColumnMinWidthsDirty) perbaruiBatasMinimumKolomRiwayat();
+        elemen.historyItemInfo.textContent = total
+            ? formatAngka(awal + 1) + "–" + formatAngka(Math.min(awal + potongan.length, total)) + " dari " + formatAngka(total) + " produk riwayat"
+            : "0 dari 0 produk riwayat";
+        elemen.historyPageNumber.textContent = "Halaman " + (total ? historyPage : 0) + " / " + (total ? totalHalaman : 0);
+        elemen.historyPrevPage.disabled = historyPage <= 1 || !total;
+        elemen.historyNextPage.disabled = historyPage >= totalHalaman || !total;
+        applyHistoryColumnWidths();
+    }
+
+    function buatBarisRiwayat(item) {
+        const product = item.product;
+        const confirmed = Number(item.confirmedAt) > 0;
+        const tr = document.createElement("tr");
+        if (!confirmed) tr.classList.add("rkp-history-pending-row");
+        const values = [
+            confirmed ? formatTanggalWaktu(item.confirmedAt) : "",
+            teks(product.kodeLama),
+            teks(product.kodeBaru),
+            teks(product.namaLama),
+            teks(item.inputStock),
+            teks(product.stok),
+            teks(product.rak),
+            teks(product.namaBaru),
+            confirmed ? "Sudah Konfirmasi" : "Belum Konfirmasi"
+        ];
+
+        values.forEach(function (value, index) {
+            const cell = document.createElement("td");
+            cell.appendChild(buatTeksSel(value));
+            if (index === 0 && !value) cell.classList.add("rkp-history-date-empty");
+            if (index === 8) cell.classList.add("rkp-history-status-text");
+            tr.appendChild(cell);
+        });
+        return tr;
+    }
+
+    function formatTanggalWaktu(value) {
+        return new Date(Number(value)).toLocaleString("id-ID", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    }
+
+    function pindahHalamanRiwayat(halaman) {
+        const totalHalaman = Math.ceil(historyRowsFiltered.length / BARIS_PER_HALAMAN);
+        if (halaman < 1 || halaman > totalHalaman) return;
+        historyPage = halaman;
+        renderRiwayat();
+        const wrap = elemen.historyTableBody.closest(".rkp-table-wrap");
+        if (wrap) wrap.scrollTop = 0;
+        simpanPreferensiTampilan();
+    }
+
+    async function konfirmasiSeluruhRiwayat() {
+        const pending = riwayatPermanen.filter(function (item) {
+            return !(Number(item.confirmedAt) > 0);
+        });
+        if (!pending.length) {
+            renderRiwayat();
+            return;
+        }
+
+        const jumlahPending = formatAngka(pending.length);
+        const pesanKonfirmasi = jumlahPending + " produk menunggu konfirmasi.\nYakin produk sudah benar-benar di-update?";
+        const lanjut = await showAppConfirm(pesanKonfirmasi, {
+            title: "Konfirmasi Produk",
+            confirmText: "Ya",
+            cancelText: "Tidak",
+            type: "warning"
+        });
+        if (!lanjut) return;
+
+        const waktuKonfirmasi = Date.now();
+        pending.forEach(function (item) {
+            item.confirmedAt = waktuKonfirmasi;
+            const productAktif = dataProduk.find(function (product) {
+                return buatKunciRiwayatProduk(product) === item.key;
+            });
+            if (productAktif) {
+                historyConfirmations.set(String(productAktif.id), waktuKonfirmasi);
+                completedRows.add(String(productAktif.id));
+            }
+        });
+
+        historyColumnMinWidthsDirty = true;
+        const hasilSimpanRiwayat = await simpanRiwayatPermanen();
+        const hasilSimpanData = dataProduk.length ? await simpanDataTersimpan() : true;
+        renderRiwayat();
+        if (!hasilSimpanRiwayat || !hasilSimpanData) {
+            await showAppAlert("Konfirmasi sudah dilakukan, tetapi penyimpanan lokal gagal. Coba ulangi.", {
+                title: "Penyimpanan Gagal",
+                type: "warning"
+            });
+            return;
+        }
+        await showAppAlert("Semua produk dalam riwayat berhasil dikonfirmasi dan dikunci.", {
+            title: "Konfirmasi Berhasil",
+            type: "success"
+        });
+    }
+
     function buatBarisProduk(product) {
         const tr = document.createElement("tr");
         const id = String(product.id);
@@ -1357,7 +1855,7 @@
         const rowUpdated = normalisasiHeader(status) === "sudah update";
         if (rowUpdated) tr.classList.add("rkp-updated-row");
 
-        const keys = ["kodeLama", "kodeBaru", "namaLama", "inputStok", "stok", "namaBaru", "rak", "status"];
+        const keys = ["kodeLama", "kodeBaru", "namaLama", "inputStok", "stok", "rak", "namaBaru", "status"];
         keys.forEach(function (key, index) {
             const td = document.createElement("td");
             const value = index === 7 ? status : (teks(product[key]) || "-");
@@ -1379,14 +1877,17 @@
                     if (this.value !== angka) this.value = angka;
                     if (angka) manualStockValues.set(id, angka);
                     else manualStockValues.delete(id);
+                    perbaruiInputStokRiwayat(product, angka);
                     clearTimeout(timerSimpanInputStok);
-                    timerSimpanInputStok = setTimeout(function () {
-                        if (dataProduk.length) simpanDataTersimpan();
+                    timerSimpanInputStok = setTimeout(async function () {
+                        if (dataProduk.length) await simpanDataTersimpan();
+                        if (cariEntriRiwayat(product)) await simpanRiwayatPermanen();
                     }, 350);
                 });
-                input.addEventListener("blur", function () {
+                input.addEventListener("blur", async function () {
                     clearTimeout(timerSimpanInputStok);
-                    if (dataProduk.length) simpanDataTersimpan();
+                    if (dataProduk.length) await simpanDataTersimpan();
+                    if (cariEntriRiwayat(product)) await simpanRiwayatPermanen();
                 });
                 td.appendChild(input);
             } else if (index === 0 || index === 1) {
@@ -1396,20 +1897,20 @@
                 const button = document.createElement("button");
                 button.type = "button";
                 button.className = "rkp-code-button";
-                button.textContent = value;
+                button.appendChild(buatTeksSel(value));
                 button.title = "Klik untuk menyalin " + (index === 0 ? "Kode Lama" : "Kode Baru");
                 pasangKlikGandaUntukPulihkanKode(button, product, key, td);
                 td.appendChild(button);
             } else if (index === 2) {
-                td.textContent = value;
+                td.appendChild(buatTeksSel(value));
                 pasangDoubleTapNamaLama(td, product);
             } else if (index === 7) {
                 const badge = document.createElement("span");
                 badge.className = "rkp-status-badge " + kelasStatus(status);
-                badge.textContent = value;
+                badge.appendChild(buatTeksSel(value));
                 td.appendChild(badge);
             } else {
-                td.textContent = value;
+                td.appendChild(buatTeksSel(value));
             }
             tr.appendChild(td);
         });
@@ -1538,16 +2039,19 @@
         }
 
         const inputTujuan = inputStokAktif;
+        const produkTujuan = produkStokAktif;
         const idTujuan = idStokAktif;
         const tombol = elemenTambahStok.confirm;
         tombol.disabled = true;
         manualStockValues.set(idTujuan, String(total));
+        perbaruiInputStokRiwayat(produkTujuan, String(total));
         tandaiPerubahanInputStok(inputTujuan, idTujuan, total);
         tutupPopupTambahStok();
 
         try {
             const tersimpan = await simpanDataTersimpan();
-            if (!tersimpan) {
+            const riwayatTersimpan = cariEntriRiwayat(produkTujuan) ? await simpanRiwayatPermanen() : true;
+            if (!tersimpan || !riwayatTersimpan) {
                 showAppAlert("Stok berhasil dijumlahkan, tetapi penyimpanan lokal gagal.", {
                     title: "Penyimpanan Stok",
                     type: "warning"
@@ -1773,12 +2277,28 @@
                 });
                 return;
             }
-            if (completedRows.has(id)) completedRows.delete(id);
-            else completedRows.add(id);
+            const entriRiwayat = cariEntriRiwayat(product);
+            if ((entriRiwayat && Number(entriRiwayat.confirmedAt) > 0) || Number(historyConfirmations.get(id)) > 0) {
+                showAppAlert('Status tidak bisa dirubah menjadi "Belum Update" karena sudah dikonfirmasi update oleh pengguna.', {
+                    title: "Status Sudah Dikonfirmasi",
+                    type: "warning"
+                });
+                return;
+            }
+            if (completedRows.has(id)) {
+                completedRows.delete(id);
+                historyConfirmations.delete(id);
+                hapusEntriRiwayatPending(product);
+            } else {
+                completedRows.add(id);
+                historyConfirmations.set(id, null);
+                simpanEntriRiwayatProduk(product, null);
+            }
 
             tampilkanRingkasan();
             terapkanFilter();
-            simpanDataTersimpan();
+            Promise.all([simpanDataTersimpan(), simpanRiwayatPermanen()]);
+            if (historyViewOpen) renderRiwayat();
         }
 
         cell.addEventListener("click", function (event) {
@@ -1824,8 +2344,28 @@
     }
 
     /* =========================================
-       PENGATURAN LEBAR KOLOM SEPERTI EXCEL
+       PENGATURAN LEBAR KOLOM — BATAS MAKSIMAL DUA BARIS
     ========================================= */
+    function hitungBatasMinimumKolom(headers, table) {
+        return headers.map(function (header, columnIndex) {
+            const kolomInputStok = table === elemen.table
+                ? columnIndex === 3
+                : columnIndex === 4;
+            return kolomInputStok ? 18 : 2;
+        });
+    }
+
+    function perbaruiBatasMinimumKolomUtama() {
+        columnMinWidths = hitungBatasMinimumKolom(elemen.tableHeaders, elemen.table);
+        columnWidths = validasiLebarKolom(columnWidths);
+    }
+
+    function perbaruiBatasMinimumKolomRiwayat() {
+        historyColumnMinWidths = hitungBatasMinimumKolom(elemen.historyTableHeaders, elemen.historyTable);
+        historyColumnWidths = validasiLebarRiwayat(historyColumnWidths);
+        historyColumnMinWidthsDirty = false;
+    }
+
     function validasiLebarKolom(values) {
         if (!Array.isArray(values)) return DEFAULT_COLUMN_WIDTHS.slice();
         const widths = values.slice();
@@ -1833,7 +2373,19 @@
         if (widths.length !== DEFAULT_COLUMN_WIDTHS.length) return DEFAULT_COLUMN_WIDTHS.slice();
         return widths.map(function (value, index) {
             const width = Number(value);
-            return Number.isFinite(width) ? Math.max(65, Math.min(520, width)) : DEFAULT_COLUMN_WIDTHS[index];
+            const minimum = Math.max(2, Number(columnMinWidths[index]) || 2);
+            return Number.isFinite(width) ? Math.max(minimum, Math.min(520, width)) : Math.max(minimum, DEFAULT_COLUMN_WIDTHS[index]);
+        });
+    }
+
+    function validasiLebarRiwayat(values) {
+        if (!Array.isArray(values) || values.length !== DEFAULT_HISTORY_COLUMN_WIDTHS.length) {
+            return DEFAULT_HISTORY_COLUMN_WIDTHS.slice();
+        }
+        return values.map(function (value, index) {
+            const width = Number(value);
+            const minimum = Math.max(2, Number(historyColumnMinWidths[index]) || 2);
+            return Number.isFinite(width) ? Math.max(minimum, Math.min(520, width)) : Math.max(minimum, DEFAULT_HISTORY_COLUMN_WIDTHS[index]);
         });
     }
 
@@ -1854,16 +2406,43 @@
             column.style.width = columnWidths[index] + "px";
             if (index !== 3 || elemen.inputStockToggle.checked) totalWidth += columnWidths[index];
         });
-        elemen.table.style.width = Math.max(totalWidth, 100) + "px";
-        elemen.table.style.minWidth = "100%";
+        elemen.table.style.width = totalWidth + "px";
+        elemen.table.style.minWidth = totalWidth + "px";
     }
 
-    function pasangPengubahLebarKolom(handle) {
+    function applyHistoryColumnWidths() {
+        historyColumnWidths = validasiLebarRiwayat(historyColumnWidths);
+        let totalWidth = 0;
+        elemen.historyTableColumns.forEach(function (column, index) {
+            column.style.width = historyColumnWidths[index] + "px";
+            totalWidth += historyColumnWidths[index];
+        });
+        elemen.historyTable.style.width = totalWidth + "px";
+        elemen.historyTable.style.minWidth = totalWidth + "px";
+    }
+
+    function pasangPengubahLebarKolom(handle, konfigurasi) {
+        const target = konfigurasi || {};
         const index = Number(handle.dataset.column);
         const header = handle.closest("th");
-        if (!header || !Number.isInteger(index)) return;
+        const getWidths = function () {
+            return target.history ? historyColumnWidths : columnWidths;
+        };
+        const getMinimumWidths = function () {
+            return target.history ? historyColumnMinWidths : columnMinWidths;
+        };
+        const tableBody = target.body || elemen.tableBody;
+        const table = target.table || elemen.table;
+        const columns = target.history ? elemen.historyTableColumns : elemen.tableColumns;
+        const saveWidths = target.history
+            ? function () { simpanPreferensiTampilan(); }
+            : function () {
+                simpanPreferensiTampilan();
+                if (dataProduk.length) simpanDataTersimpan();
+            };
 
-        header.title = "Tekan dan tahan header, lalu geser kiri atau kanan untuk mengatur lebar kolom";
+        if (!header || !Number.isInteger(index) || !columns[index]) return;
+        header.title = "Tekan dan tahan header, lalu geser kiri atau kanan. Isi sel dibatasi maksimal dua baris.";
 
         header.addEventListener("pointerdown", function (event) {
             if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -1872,10 +2451,34 @@
             const pointerId = event.pointerId;
             const startX = event.clientX;
             const startY = event.clientY;
-            const startWidth = columnWidths[index] || DEFAULT_COLUMN_WIDTHS[index];
+            const widths = getWidths();
+            const minimums = getMinimumWidths();
+            const startWidth = Number(widths[index]) || (target.history ? DEFAULT_HISTORY_COLUMN_WIDTHS[index] : DEFAULT_COLUMN_WIDTHS[index]);
+            const tableWidthAwal = widths.reduce(function (total, width, columnIndex) {
+                return total + (!target.history && columnIndex === 3 && !elemen.inputStockToggle.checked ? 0 : width);
+            }, 0);
+            let latestX = startX;
+            let pendingWidth = startWidth;
             let resizeArmed = false;
             let moved = false;
             let finished = false;
+            let frameId = 0;
+            let holdTimer = null;
+
+            function terapkanLebarAktif() {
+                frameId = 0;
+                widths[index] = pendingWidth;
+                columns[index].style.width = pendingWidth.toFixed(2) + "px";
+
+                const totalWidth = tableWidthAwal + (pendingWidth - startWidth);
+                table.style.width = totalWidth.toFixed(2) + "px";
+                table.style.minWidth = totalWidth.toFixed(2) + "px";
+            }
+
+            function jadwalkanLebarAktif() {
+                if (frameId) return;
+                frameId = window.requestAnimationFrame(terapkanLebarAktif);
+            }
 
             function cleanup() {
                 if (finished) return;
@@ -1896,13 +2499,14 @@
                 document.body.classList.remove("rkp-resizing-column");
             }
 
-            const holdTimer = setTimeout(function () {
+            function mulaiResize() {
                 if (finished) return;
                 resizeArmed = true;
                 header.dataset.resizeActive = "true";
                 header.classList.add("is-resize-active");
                 handle.dataset.dragging = "true";
                 document.body.classList.add("rkp-resizing-column");
+
                 if (header.setPointerCapture && pointerId !== undefined) {
                     try {
                         header.setPointerCapture(pointerId);
@@ -1910,36 +2514,50 @@
                         /* Pointer capture tidak tersedia pada sebagian browser. */
                     }
                 }
+
+                const deltaX = latestX - startX;
+                if (Math.abs(deltaX) >= 0.5) {
+                    pendingWidth = Math.max(minimums[index] || 2, Math.min(520, startWidth + deltaX));
+                    moved = true;
+                    jadwalkanLebarAktif();
+                }
                 if (navigator.vibrate) navigator.vibrate(12);
-            }, 380);
+            }
 
             function move(moveEvent) {
                 if (moveEvent.pointerId !== pointerId || finished) return;
-                const deltaX = moveEvent.clientX - startX;
-                const deltaY = moveEvent.clientY - startY;
+                latestX = moveEvent.clientX;
 
                 if (!resizeArmed) {
-                    if (Math.hypot(deltaX, deltaY) > 8) cleanup();
+                    // Gerak horizontal kecil saat menahan header tetap dihitung.
+                    // Gerak vertikal tetap membatalkan agar scroll halaman tidak terganggu.
+                    if (Math.abs(moveEvent.clientY - startY) > 12) cleanup();
                     return;
                 }
 
                 moveEvent.preventDefault();
-                if (Math.abs(deltaX) < 1) return;
+                const deltaX = latestX - startX;
+                if (Math.abs(deltaX) < 0.5) return;
+
+                pendingWidth = Math.max(minimums[index] || 2, Math.min(520, startWidth + deltaX));
                 moved = true;
-                columnWidths[index] = Math.max(65, Math.min(520, startWidth + deltaX));
-                applyColumnWidths();
+                jadwalkanLebarAktif();
             }
 
             function end(endEvent) {
                 if (endEvent.pointerId !== pointerId || finished) return;
                 const shouldSave = resizeArmed && moved;
-                cleanup();
-                if (!shouldSave) return;
 
-                simpanPreferensiTampilan();
-                if (dataProduk.length) simpanDataTersimpan();
+                if (frameId) {
+                    window.cancelAnimationFrame(frameId);
+                    terapkanLebarAktif();
+                }
+
+                cleanup();
+                if (shouldSave) saveWidths();
             }
 
+            holdTimer = setTimeout(mulaiResize, 260);
             document.addEventListener("pointermove", move, true);
             document.addEventListener("pointerup", end, true);
             document.addEventListener("pointercancel", end, true);
@@ -1948,27 +2566,25 @@
         header.addEventListener("dblclick", function (event) {
             if (event.target.closest(".rkp-sort-button")) return;
             event.preventDefault();
-            const cells = Array.from(elemen.tableBody.querySelectorAll("tr"))
-                .filter(function (row) {
-                    return !row.querySelector(".rkp-empty-cell");
-                })
-                .map(function (row) {
-                    return row.children[index];
-                })
+            const cells = Array.from(tableBody.querySelectorAll("tr"))
+                .filter(function (row) { return !row.querySelector(".rkp-empty-cell"); })
+                .map(function (row) { return row.children[index]; })
                 .filter(Boolean);
             const canvas = document.createElement("canvas");
             const context = canvas.getContext("2d");
             context.font = getComputedStyle(header).font;
             const sortButton = header.querySelector(".rkp-sort-button");
-            const label = sortButton ? sortButton.textContent.replace(/[↑↓↕]/g, "").trim() : header.textContent.trim();
+            const sortLabel = sortButton && sortButton.querySelector(".rkp-sort-label");
+            const headerLabel = header.querySelector(".rkp-header-label");
+            const label = sortLabel ? sortLabel.textContent.trim() : (headerLabel ? headerLabel.textContent.trim() : header.textContent.replace(/[↑↓↕]/g, "").trim());
             const maximum = cells.reduce(function (size, cell) {
-                return Math.max(size, context.measureText(cell.textContent.trim()).width + 24);
-            }, context.measureText(label).width + 28);
+                return Math.max(size, context.measureText(cell.textContent.trim()).width + 2);
+            }, context.measureText(label).width + 2);
 
-            columnWidths[index] = Math.max(65, Math.min(520, Math.ceil(maximum)));
-            applyColumnWidths();
-            simpanPreferensiTampilan();
-            if (dataProduk.length) simpanDataTersimpan();
+            widths[index] = Math.max(getMinimumWidths()[index] || 2, Math.min(520, Math.ceil(maximum)));
+            if (target.history) applyHistoryColumnWidths();
+            else applyColumnWidths();
+            saveWidths();
         });
     }
 
@@ -1977,7 +2593,7 @@
     ========================================= */
     async function resetData() {
         if (!dataProduk.length) return;
-        const lanjut = await showAppConfirm("Semua data Excel, penanda Hidden Copy, dan status produk yang ditandai pada aplikasi ini akan dihapus dari perangkat.", {
+        const lanjut = await showAppConfirm("Data Excel aktif dan penanda Hidden Copy akan dihapus. Riwayat produk yang ditandai manual beserta konfirmasi dan waktu tetap disimpan.", {
             title: "Reset Data Produk?",
             confirmText: "Reset",
             cancelText: "Batal",
@@ -1985,6 +2601,17 @@
             destructive: true
         });
         if (!lanjut) return;
+
+        // Pastikan seluruh riwayat pending dan terkonfirmasi sudah berada di penyimpanan terpisah.
+        sinkronkanRiwayatKeDataset();
+        const riwayatAman = await simpanRiwayatPermanen();
+        if (!riwayatAman) {
+            await showAppAlert("Riwayat belum berhasil disimpan. Reset dibatalkan agar riwayat tidak hilang.", {
+                title: "Reset Dibatalkan",
+                type: "warning"
+            });
+            return;
+        }
 
         const berhasil = await hapusDataTersimpan();
         if (!berhasil) {
@@ -2000,6 +2627,7 @@
         daftarRak = [];
         copiedCells.clear();
         completedRows.clear();
+        historyConfirmations.clear();
         manualStockValues.clear();
         rakSementara = null;
         rakTerpilihSementara = rakTerpilih.slice();
@@ -2028,7 +2656,8 @@
         applyColumnWidths();
         aturPanelUpload(true);
         simpanPreferensiTampilan();
-        await showAppAlert("Data berhasil direset.", {
+        renderRiwayat();
+        await showAppAlert("Data Excel berhasil direset. Riwayat tindakan tetap tersimpan.", {
             title: "Reset Berhasil",
             type: "success"
         });
