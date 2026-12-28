@@ -1052,7 +1052,51 @@ body.rkp-resizing-column * {
     text-align: center !important;
 }
 
+.rkp-input-stock-cell.is-stock-flashing {
+    animation: rkp-stock-blink-red .8s ease-in-out 5;
+}
+
+.rkp-input-stock-field.is-stock-flashing {
+    animation: rkp-stock-input-blink-red .8s ease-in-out 5;
+}
+
+.rkp-input-stock-cell.is-stock-changed {
+    background-color: #ffe9a6 !important;
+}
+
+.rkp-input-stock-field.is-stock-changed {
+    border-color: #d5a31a !important;
+    background-color: #ffe36b !important;
+    color: #463700 !important;
+    box-shadow: 0 0 0 2px rgba(213, 163, 26, .16);
+}
+
+@keyframes rkp-stock-blink-red {
+    0%, 100% {
+        background-color: #fff;
+    }
+    50% {
+        background-color: #e53935;
+    }
+}
+
+@keyframes rkp-stock-input-blink-red {
+    0%, 100% {
+        border-color: #b9c6d0;
+        background-color: #fff;
+        color: #263238;
+        box-shadow: none;
+    }
+    50% {
+        border-color: #c62828;
+        background-color: #e53935;
+        color: #fff;
+        box-shadow: 0 0 0 2px rgba(198, 40, 40, .2);
+    }
+}
+
 .rkp-input-stock-field {
+    -webkit-touch-callout: none;
     display: block;
     width: 100%;
     min-width: 0;
@@ -1514,6 +1558,19 @@ body.app-dialog-open {
     }
 }
 
+
+/* LAPISAN PENGUNCI AREA SAAT POPUP TAMBAH STOK TERBUKA */
+.rkp-stock-add-backdrop {
+    position: fixed;
+    z-index: 10049;
+    inset: 0;
+    background: transparent;
+    touch-action: none;
+}
+
+.rkp-stock-add-backdrop[hidden] {
+    display: none !important;
+}
 
 /* POPUP TAMBAH STOK MANUAL */
 .rkp-stock-add-popover {
