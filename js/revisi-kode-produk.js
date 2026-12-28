@@ -9,6 +9,8 @@
     const FALLBACK_KEY = "rkp.mandiri.dataset.v2";
     const UI_STATE_KEY = "rkp.mandiri.ui-state.v1";
     const DEFAULT_COLUMN_WIDTHS = [110, 110, 205, 96, 70, 205, 80, 125];
+    const DURASI_KEDIP_STOK_MS = 800;
+    const JUMLAH_KEDIP_STOK = 5;
 
     // Membungkus kartu ringkasan dalam dropdown agar area tabel lebih luas.
     const gridRingkasan = document.querySelector(".rkp-stats-grid");
@@ -92,6 +94,12 @@
         pageNumber: document.getElementById("rkpPageNumber"),
     };
 
+    const lapisanPopupTambahStok = document.createElement("div");
+    lapisanPopupTambahStok.className = "rkp-stock-add-backdrop";
+    lapisanPopupTambahStok.hidden = true;
+    lapisanPopupTambahStok.setAttribute("aria-hidden", "true");
+    document.body.appendChild(lapisanPopupTambahStok);
+
     const popupTambahStok = document.createElement("section");
     popupTambahStok.className = "rkp-stock-add-popover";
     popupTambahStok.hidden = true;
@@ -119,6 +127,8 @@
     let inputStokAktif = null;
     let produkStokAktif = null;
     let idStokAktif = "";
+    let posisiAnchorStok = null;
+    const timerIndikatorStok = new Map();
 
     let dataProduk = [];
     let dataTampil = [];
@@ -185,21 +195,47 @@
             if (event.key === "Enter") {
                 event.preventDefault();
                 konfirmasiTambahStok();
-            } else if (event.key === "Escape") {
-                tutupPopupTambahStok();
             }
         });
-        document.addEventListener("pointerdown", function (event) {
-            if (popupTambahStok.hidden) return;
-            if (popupTambahStok.contains(event.target) || event.target === inputStokAktif) return;
-            tutupPopupTambahStok();
-        }, true);
-        document.addEventListener("keydown", function (event) {
-            if (event.key === "Escape" && !popupTambahStok.hidden) tutupPopupTambahStok();
+        lapisanPopupTambahStok.addEventListener("pointerdown", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
         });
+        lapisanPopupTambahStok.addEventListener("click", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        });
+        document.addEventListener("keydown", function (event) {
+            if (popupTambahStok.hidden) return;
+            if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
+            if (event.key !== "Tab") return;
+
+            const fokusable = Array.from(popupTambahStok.querySelectorAll("button:not([disabled]), input:not([disabled])"));
+            if (!focusable.length) return;
+            const pertama = fokusable[0];
+            const terakhir = fokusable[fokusable.length - 1];
+
+            if (!popupTambahStok.contains(document.activeElement)) {
+                event.preventDefault();
+                pertama.focus();
+            } else if (event.shiftKey && document.activeElement === pertama) {
+                event.preventDefault();
+                terakhir.focus();
+            } else if (!event.shiftKey && document.activeElement === terakhir) {
+                event.preventDefault();
+                pertama.focus();
+            }
+        }, true);
         window.addEventListener("resize", function () {
             if (!popupTambahStok.hidden) aturPosisiPopupTambahStok();
         });
+        document.addEventListener("scroll", function () {
+            if (!popupTambahStok.hidden) aturPosisiPopupTambahStok();
+        }, true);
         elemen.selectFileButton.addEventListener("click", function () {
             if (dataProduk.length) {
                 showAppAlert("Reset dulu untuk upload file baru.", {
@@ -396,7 +432,6 @@
 
         elemen.inputStockToggle.addEventListener("change", function () {
             inputStockVisible = this.checked;
-            tutupPopupTambahStok();
             this.setAttribute("aria-checked", String(this.checked));
             aturVisibilitasKolomInputStok();
             simpanPreferensiTampilan();
@@ -1286,9 +1321,6 @@
     }
 
     function renderTabel() {
-        if (!popupTambahStok.hidden && inputStokAktif && !inputStokAktif.isConnected) {
-            tutupPopupTambahStok();
-        }
         const total = dataTampil.length;
         const totalHalaman = Math.max(1, Math.ceil(total / BARIS_PER_HALAMAN));
         const awal = (halamanAktif - 1) * BARIS_PER_HALAMAN;
@@ -1337,6 +1369,7 @@
                 input.inputMode = "numeric";
                 input.autocomplete = "off";
                 input.className = "rkp-input-stock-field";
+                input.dataset.productId = id;
                 input.setAttribute("aria-label", "Input stok untuk " + (teks(product.namaLama) || product.kodeLama));
                 input.placeholder = "-";
                 input.value = manualStockValues.get(id) || "";
@@ -1386,7 +1419,7 @@
     function pasangInteraksiInputStok(input, product, id) {
         let klikTerakhir = 0;
 
-        input.addEventListener("click", function (event) {
+        input.addEventListener("pointerdown", function (event) {
             const sekarang = Date.now();
             const klikGanda = sekarang - klikTerakhir <= 420;
 
@@ -1399,7 +1432,9 @@
             }
 
             klikTerakhir = sekarang;
+        });
 
+        input.addEventListener("click", function () {
             if (!this.value) return;
 
             const field = this;
@@ -1408,6 +1443,16 @@
                     field.setSelectionRange(0, field.value.length);
                 }
             });
+        });
+
+        input.addEventListener("dblclick", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        });
+
+        input.addEventListener("contextmenu", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
         });
     }
 
@@ -1420,18 +1465,26 @@
         elemenTambahStok.input.value = "";
         elemenTambahStok.feedback.textContent = "";
         elemenTambahStok.feedback.hidden = true;
+        posisiAnchorStok = input.getBoundingClientRect();
+        lapisanPopupTambahStok.hidden = false;
         popupTambahStok.hidden = false;
         aturPosisiPopupTambahStok();
+        /* Tutup seleksi angka sebelum panel dibuka agar toolbar seleksi Android tidak muncul. */
+        try {
+            input.setSelectionRange(input.value.length, input.value.length);
+        } catch (error) {
+            /* Abaikan bila browser tidak mendukung selection range pada input ini. */
+        }
         input.blur();
     }
 
     function aturPosisiPopupTambahStok() {
-        if (!inputStokAktif || !inputStokAktif.isConnected) {
-            tutupPopupTambahStok();
-            return;
+        if (inputStokAktif && inputStokAktif.isConnected) {
+            posisiAnchorStok = inputStokAktif.getBoundingClientRect();
         }
+        if (!posisiAnchorStok) return;
 
-        const rect = inputStokAktif.getBoundingClientRect();
+        const rect = posisiAnchorStok;
         const lebar = Math.min(286, window.innerWidth - 24);
         popupTambahStok.style.width = lebar + "px";
         popupTambahStok.style.left = "12px";
@@ -1453,11 +1506,13 @@
 
     function tutupPopupTambahStok() {
         popupTambahStok.hidden = true;
+        lapisanPopupTambahStok.hidden = true;
         elemenTambahStok.input.value = "";
         elemenTambahStok.feedback.hidden = true;
         inputStokAktif = null;
         produkStokAktif = null;
         idStokAktif = "";
+        posisiAnchorStok = null;
     }
 
     async function konfirmasiTambahStok() {
@@ -1487,7 +1542,7 @@
         const tombol = elemenTambahStok.confirm;
         tombol.disabled = true;
         manualStockValues.set(idTujuan, String(total));
-        inputTujuan.value = String(total);
+        tandaiPerubahanInputStok(inputTujuan, idTujuan, total);
         tutupPopupTambahStok();
 
         try {
@@ -1501,6 +1556,74 @@
         } finally {
             tombol.disabled = false;
         }
+    }
+
+    function tandaiPerubahanInputStok(input, id, nilaiBaru) {
+        const key = String(id);
+        if (!input || !input.isConnected) {
+            const daftarInput = Array.from(document.querySelectorAll(".rkp-input-stock-field"));
+            input = daftarInput.find(function (field) {
+                return field.dataset.productId === key;
+            }) || input;
+        }
+        if (!input) return;
+
+        const sebelumnya = timerIndikatorStok.get(key);
+        if (sebelumnya) {
+            clearTimeout(sebelumnya.timerFallback);
+            clearTimeout(sebelumnya.timerKuning);
+            sebelumnya.cell.removeEventListener("animationend", sebelumnya.selesaiKedip);
+            sebelumnya.cell.classList.remove("is-stock-flashing", "is-stock-changed");
+            sebelumnya.input.classList.remove("is-stock-flashing", "is-stock-changed");
+        }
+
+        const cell = input.closest(".rkp-input-stock-cell");
+        if (!cell) {
+            input.value = String(nilaiBaru);
+            return;
+        }
+
+        const state = {
+            input: input,
+            cell: cell,
+            timerFallback: null,
+            timerKuning: null,
+            selesaiKedip: null
+        };
+
+        function tampilkanNilaiKuning() {
+            if (timerIndikatorStok.get(key) !== state) return;
+            clearTimeout(state.timerFallback);
+            cell.removeEventListener("animationend", state.selesaiKedip);
+            cell.classList.remove("is-stock-flashing");
+            input.classList.remove("is-stock-flashing");
+            input.value = String(nilaiBaru);
+            cell.classList.add("is-stock-changed");
+            input.classList.add("is-stock-changed");
+
+            state.timerKuning = setTimeout(function () {
+                cell.classList.remove("is-stock-changed");
+                input.classList.remove("is-stock-changed");
+                timerIndikatorStok.delete(key);
+            }, 3000);
+        }
+
+        state.selesaiKedip = function (event) {
+            if (event.animationName !== "rkp-stock-blink-red") return;
+            tampilkanNilaiKuning();
+        };
+
+        timerIndikatorStok.set(key, state);
+        cell.classList.remove("is-stock-flashing", "is-stock-changed");
+        input.classList.remove("is-stock-flashing", "is-stock-changed");
+        void cell.offsetWidth;
+        cell.classList.add("is-stock-flashing");
+        input.classList.add("is-stock-flashing");
+        cell.addEventListener("animationend", state.selesaiKedip);
+        state.timerFallback = setTimeout(
+            tampilkanNilaiKuning,
+            DURASI_KEDIP_STOK_MS * JUMLAH_KEDIP_STOK + 120
+        );
     }
 
     function kelasStatus(status) {
