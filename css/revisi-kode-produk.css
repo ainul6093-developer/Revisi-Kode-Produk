@@ -32,9 +32,63 @@ select {
 .rkp-header-inner {
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     max-width: 1200px;
     min-height: 48px;
     margin: 0 auto;
+}
+
+.rkp-header-actions {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 9px;
+}
+
+.rkp-history-toggle {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .35);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, .12);
+    color: #fff;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.rkp-history-toggle:active {
+    background: rgba(255, 255, 255, .24);
+}
+
+.rkp-history-toggle svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.rkp-history-confirm-button {
+    min-height: 38px;
+    padding: 7px 12px;
+    border: 0;
+    border-radius: 9px;
+    background: #fff;
+    color: #1769b9;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rkp-history-confirm-button:disabled {
+    opacity: .55;
+    cursor: default;
 }
 
 .rkp-header h1 {
@@ -892,9 +946,10 @@ select {
 
 .rkp-table {
     width: 100%;
-    min-width: 820px;
+    min-width: 0;
     border-collapse: collapse;
     table-layout: fixed;
+    box-sizing: border-box;
     background: #fff;
 }
 
@@ -918,12 +973,12 @@ select {
     width: 7%;
 }
 
-.rkp-col-name-new {
-    width: 22%;
-}
-
 .rkp-col-rack {
     width: 8%;
+}
+
+.rkp-col-name-new {
+    width: 22%;
 }
 
 .rkp-col-status {
@@ -932,7 +987,9 @@ select {
 
 .rkp-table th,
 .rkp-table td {
-    padding: 9px 7px;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 7px 0;
     border-bottom: 1px solid #e8edf1;
     color: #263238;
     font-size: 12px;
@@ -948,8 +1005,9 @@ select {
     color: #263238;
     font-size: 12px;
     font-weight: 700;
-    padding-right: 13px;
-    white-space: nowrap;
+    padding-right: 0;
+    white-space: normal;
+    overflow: hidden;
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
@@ -967,12 +1025,15 @@ select {
 }
 
 .rkp-sort-button {
-    display: inline-flex;
+    display: flex;
+    width: 100%;
     min-width: 0;
     align-items: center;
-    gap: 5px;
+    position: relative;
+    gap: 0;
     padding: 0;
     border: 0;
+    overflow: hidden;
     background: transparent;
     color: inherit;
     font: inherit;
@@ -983,10 +1044,48 @@ select {
     -webkit-user-select: none;
 }
 
-.rkp-sort-button span {
+.rkp-sort-label,
+.rkp-header-label,
+.rkp-cell-text {
+    display: -webkit-box;
+    min-width: 0;
+    max-height: 2.3em;
+    max-width: 100%;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+    white-space: normal;
+}
+
+.rkp-sort-label {
+    min-width: 0;
+    width: 100%;
+    flex: 1 1 auto;
+    padding-right: 7px;
+    line-height: 1.15;
+}
+
+#rkpDataSection .rkp-table th .rkp-sort-button[data-sort-key="stok"] .rkp-sort-label,
+#rkpDataSection .rkp-table th .rkp-sort-button[data-sort-key="rak"] .rkp-sort-label {
+    padding-right: 0;
+    text-align: center;
+}
+
+.rkp-sort-arrow {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    z-index: 2;
+    width: 7px;
+    flex: 0 0 7px;
+    transform: translateY(-50%);
     color: #56636e;
-    font-size: 16px;
+    font-size: 9px;
     line-height: 1;
+    text-align: center;
 }
 
 .rkp-sort-button:active span {
@@ -998,7 +1097,7 @@ select {
     top: 0;
     right: 0;
     z-index: 1;
-    width: 10px;
+    width: 4px;
     height: 100%;
     pointer-events: none;
 }
@@ -1006,8 +1105,8 @@ select {
 .rkp-column-resizer::after {
     position: absolute;
     top: 22%;
-    right: 4px;
-    width: 2px;
+    right: 1px;
+    width: 1px;
     height: 56%;
     border-radius: 2px;
     background: #1976d2;
@@ -1033,22 +1132,22 @@ body.rkp-resizing-column * {
 .rkp-table td:nth-child(1),
 .rkp-table td:nth-child(2),
 .rkp-table td:nth-child(5),
-.rkp-table td:nth-child(7) {
+.rkp-table td:nth-child(6) {
     font-variant-numeric: tabular-nums;
 }
 
-.rkp-table th:nth-child(4),
-.rkp-table td:nth-child(4),
-.rkp-table th:nth-child(5),
-.rkp-table td:nth-child(5),
-.rkp-table th:nth-child(7),
-.rkp-table td:nth-child(7) {
+#rkpDataSection .rkp-table th:nth-child(4),
+#rkpDataSection .rkp-table td:nth-child(4),
+#rkpDataSection .rkp-table th:nth-child(5),
+#rkpDataSection .rkp-table td:nth-child(5),
+#rkpDataSection .rkp-table th:nth-child(6),
+#rkpDataSection .rkp-table td:nth-child(6) {
     text-align: center;
 }
 
 .rkp-input-stock-cell {
-    min-width: 76px;
-    padding: 5px !important;
+    min-width: 0;
+    padding: 3px 1px !important;
     text-align: center !important;
 }
 
@@ -1100,8 +1199,9 @@ body.rkp-resizing-column * {
     display: block;
     width: 100%;
     min-width: 0;
+    max-width: 100%;
     height: 32px;
-    padding: 4px 6px;
+    padding: 2px 0;
     border: 1px solid #b9c6d0;
     border-radius: 6px;
     outline: none;
@@ -1126,6 +1226,9 @@ body.rkp-resizing-column * {
 }
 
 .rkp-code-button {
+    display: block;
+    width: 100%;
+    min-width: 0;
     padding: 0;
     border: 0;
     background: transparent;
@@ -1138,6 +1241,10 @@ body.rkp-resizing-column * {
 
 .rkp-code-button:active {
     opacity: .55;
+}
+
+.rkp-status-badge .rkp-cell-text {
+    width: 100%;
 }
 
 .rkp-updated-row td {
@@ -1185,10 +1292,13 @@ body.rkp-resizing-column * {
 
 .rkp-status-badge {
     display: inline-flex;
+    min-width: 0;
     max-width: 100%;
-    min-height: 24px;
+    max-height: calc(2.4em + 4px);
+    min-height: 18px;
     align-items: center;
-    padding: 4px 7px;
+    padding: 1px;
+    overflow: hidden;
     border: 1px solid #56636e;
     border-radius: 7px;
     background: #c4cbd2;
@@ -1258,6 +1368,144 @@ body.rkp-resizing-column * {
     font-size: 13px;
     font-weight: 700;
     text-align: center;
+}
+
+/* RIWAYAT SUDAH UPDATE */
+.rkp-history-section {
+    display: grid;
+    gap: 12px;
+}
+
+.rkp-history-summary-dropdown {
+    margin-bottom: 0;
+}
+
+.rkp-history-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding: 10px;
+}
+
+.rkp-history-control-card {
+    padding: 12px;
+}
+
+.rkp-history-filter-row {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.rkp-history-status-filter {
+    display: grid;
+    flex: 0 1 230px;
+    gap: 5px;
+    color: #53616d;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.rkp-history-status-filter select {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 10px;
+    border: 1px solid #cfd8df;
+    border-radius: 8px;
+    background: #fff;
+    color: #263238;
+    font: inherit;
+    font-size: 13px;
+}
+
+.rkp-history-item-info {
+    margin: 0;
+}
+
+.rkp-history-table {
+    min-width: 0;
+}
+
+.rkp-history-col-date {
+    width: 160px;
+}
+
+.rkp-history-col-code {
+    width: 110px;
+}
+
+.rkp-history-col-name {
+    width: 205px;
+}
+
+.rkp-history-col-input-stock {
+    width: 96px;
+}
+
+.rkp-history-col-stock {
+    width: 70px;
+}
+
+.rkp-history-col-rack {
+    width: 80px;
+}
+
+.rkp-history-col-name-new {
+    width: 205px;
+}
+
+.rkp-history-col-status {
+    width: 150px;
+}
+
+.rkp-history-table td:first-child {
+    white-space: normal;
+    font-variant-numeric: tabular-nums;
+}
+
+.rkp-history-table td:nth-child(2),
+.rkp-history-table td:nth-child(3),
+.rkp-history-table td:nth-child(5),
+.rkp-history-table td:nth-child(6) {
+    font-variant-numeric: tabular-nums;
+}
+
+.rkp-history-table th:nth-child(5),
+.rkp-history-table td:nth-child(5),
+.rkp-history-table th:nth-child(6),
+.rkp-history-table td:nth-child(6),
+.rkp-history-table th:nth-child(7),
+.rkp-history-table td:nth-child(7) {
+    text-align: center;
+}
+
+.rkp-history-date-empty {
+    color: #a0aab3 !important;
+}
+
+.rkp-history-status-text {
+    color: #344452 !important;
+    font-weight: 600;
+}
+
+.rkp-history-pending-row td {
+    border-top-color: #d9363e;
+    border-bottom-color: #d9363e;
+    background: #f0c9cb;
+    color: #8b252b;
+}
+
+.rkp-history-pending-row td:first-child {
+    border-left: 4px solid #d9363e;
+}
+
+.rkp-history-pending-row td:last-child {
+    border-right: 4px solid #d9363e;
+}
+
+.rkp-history-pending-row .rkp-history-status-text {
+    color: #8b252b !important;
 }
 
 /* GLOBAL DIALOG: UKURAN DAN TIPOGRAFI MENGIKUTI APK TOOLS */
@@ -1380,6 +1628,41 @@ body.app-dialog-open {
         padding: 10px;
     }
 
+    .rkp-header h1 {
+        font-size: 18px;
+    }
+
+    .rkp-header-actions {
+        gap: 6px;
+    }
+
+    .rkp-history-toggle {
+        width: 38px;
+        height: 38px;
+    }
+
+    .rkp-history-confirm-button {
+        min-height: 36px;
+        padding: 6px 9px;
+        font-size: 12px;
+    }
+
+    .rkp-history-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .rkp-history-filter-row {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .rkp-history-status-filter {
+        flex: 1 1 auto;
+        width: 100%;
+    }
+
     .rkp-card {
         border-radius: 14px;
     }
@@ -1453,8 +1736,9 @@ body.app-dialog-open {
     }
 
     .rkp-input-stock-field {
+        box-sizing: border-box;
         height: 30px;
-        padding: 3px 4px;
+        padding: 2px 0;
         font-size: 11px;
     }
 
@@ -1472,12 +1756,12 @@ body.app-dialog-open {
 
     .rkp-table th,
     .rkp-table td {
-        padding: 8px 5px;
+        padding: 7px 0;
         font-size: 12px;
     }
 
     .rkp-status-badge {
-        padding: 3px 5px;
+        padding: 1px;
         font-size: 9px;
     }
 }
