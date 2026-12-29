@@ -11,7 +11,15 @@
 <body>
     <header class="rkp-header">
         <div class="rkp-header-inner">
-            <h1 id="rkpHeaderTitle">Revisi Kode Produk</h1>
+            <div class="rkp-header-title-group">
+                <h1 id="rkpHeaderTitle">Revisi Kode Produk</h1>
+                <button id="rkpPrintButton" class="rkp-history-toggle rkp-print-button" type="button" aria-label="Cetak halaman" title="Cetak halaman">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 8V3.5h10V8M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                        <path d="M7 14h10v6.5H7zM17 11.5h.01" />
+                    </svg>
+                </button>
+            </div>
             <div class="rkp-header-actions">
                 <button id="rkpHistoryConfirmButton" class="rkp-history-confirm-button" type="button" hidden>Konfirmasi</button>
                 <button id="rkpDuplicateToggle" class="rkp-history-toggle rkp-duplicate-toggle" type="button" aria-label="Buka data ganda" title="Data Ganda">
@@ -224,12 +232,31 @@
             </section>
         </section>
 
-        <section id="rkpDuplicateSection" class="rkp-duplicate-section" hidden aria-label="Data kode baru ganda">
-            <section class="rkp-card rkp-duplicate-info-card" aria-label="Ringkasan data ganda">
-                <div id="rkpDuplicateInfo" class="rkp-item-info">0 kode baru ganda · 0 produk</div>
+        <section id="rkpDuplicateSection" class="rkp-duplicate-section" hidden aria-label="Data kode lama dan kode baru ganda">
+            <section class="rkp-card rkp-duplicate-info-card" aria-label="Pencarian dan ekspor data ganda">
+                <div class="rkp-duplicate-toolbar">
+                    <label class="rkp-search-wrap rkp-duplicate-search-wrap" for="rkpDuplicateSearchInput">
+                        <span class="rkp-search-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7" /><path d="m16 16 5 5" /></svg>
+                        </span>
+                        <input id="rkpDuplicateSearchInput" class="rkp-search-input" type="text" placeholder="Cari kode / nama produk..." autocomplete="off">
+                        <button id="rkpDuplicateClearSearch" class="rkp-search-clear" type="button" aria-label="Hapus pencarian data ganda" title="Hapus pencarian" hidden>×</button>
+                    </label>
+                    <div class="rkp-duplicate-export-actions" aria-label="Download data ganda">
+                        <button id="rkpDuplicateExportExcel" class="rkp-duplicate-export-button is-excel" type="button">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h9l5 5V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M14 3.5V9h5M8 12l5 6m0-6-5 6"/></svg>
+                            Excel
+                        </button>
+                        <button id="rkpDuplicateExportPdf" class="rkp-duplicate-export-button is-pdf" type="button">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h9l5 5V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M14 3.5V9h5M8 13h8M8 16h8"/></svg>
+                            PDF
+                        </button>
+                    </div>
+                </div>
+                <div id="rkpDuplicateInfo" class="rkp-item-info">Kode Lama: 0 kode ganda · Kode Baru: 0 kode ganda · 0 baris produk</div>
             </section>
 
-            <section class="rkp-card rkp-table-card rkp-duplicate-table-card" aria-label="Daftar produk dengan kode baru ganda">
+            <section class="rkp-card rkp-table-card rkp-duplicate-table-card" aria-label="Daftar produk dengan kode lama atau kode baru ganda">
                 <div class="rkp-table-wrap">
                     <table class="rkp-table rkp-duplicate-table">
                         <colgroup>
@@ -344,6 +371,34 @@
             </section>
         </section>
     </main>
+
+    <div id="rkpPrintDialog" class="rkp-print-dialog-backdrop" hidden aria-hidden="true">
+        <section class="rkp-print-dialog-card" role="dialog" aria-modal="true" aria-labelledby="rkpPrintDialogTitle" aria-describedby="rkpPrintDialogMessage" tabindex="-1">
+            <div class="rkp-print-dialog-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="M7 8V3.5h10V8M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                    <path d="M7 14h10v6.5H7zM17 11.5h.01" />
+                </svg>
+            </div>
+            <h2 id="rkpPrintDialogTitle" class="rkp-print-dialog-title">Konfirmasi Cetak</h2>
+            <p id="rkpPrintDialogMessage" class="rkp-print-dialog-message"></p>
+            <fieldset class="rkp-print-orientation">
+                <legend>Ukuran halaman</legend>
+                <label>
+                    <input type="radio" name="rkpPrintOrientation" value="landscape" checked>
+                    <span>Landscape</span>
+                </label>
+                <label>
+                    <input type="radio" name="rkpPrintOrientation" value="portrait">
+                    <span>Portrait</span>
+                </label>
+            </fieldset>
+            <div class="rkp-print-dialog-actions">
+                <button id="rkpPrintCancel" class="rkp-print-dialog-cancel" type="button">Batal</button>
+                <button id="rkpPrintConfirm" class="rkp-print-dialog-confirm" type="button">Lanjut Cetak</button>
+            </div>
+        </section>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="js/revisi-kode-produk.js"></script>
