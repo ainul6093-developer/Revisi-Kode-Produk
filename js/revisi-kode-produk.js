@@ -185,6 +185,8 @@
     let halamanAktif = 1;
     let historyPage = 1;
     let duplicatePage = 1;
+    let duplicateSortColumn = "";
+    let duplicateSortDirection = 1;
     let historyStatusFilter = "all";
     let historyViewOpen = false;
     let duplicateViewOpen = false;
@@ -653,6 +655,8 @@
         pasangTombolSortir(elemen.tableHeaders[2], "namaLama", "Nama Lama");
         pasangTombolSortir(elemen.tableHeaders[4], "stok", "Stok");
         pasangTombolSortir(elemen.tableHeaders[5], "rak", "Rak");
+        pasangTombolSortir(elemen.duplicateTableHeaders[4], "stok", "Stok", true);
+        pasangTombolSortir(elemen.duplicateTableHeaders[5], "rak", "Rak", true);
         perbaruiIkonUrutTabel();
     }
 
@@ -678,7 +682,7 @@
         return label;
     }
 
-    function pasangTombolSortir(header, key, label) {
+    function pasangTombolSortir(header, key, label, duplicateView) {
         if (!header || header.querySelector(".rkp-sort-button")) return;
 
         const resizer = header.querySelector(".rkp-column-resizer");
@@ -699,6 +703,18 @@
                 header.dataset.ignoreSortClick = "false";
                 return;
             }
+            if (duplicateView) {
+                if (duplicateSortColumn === key) {
+                    duplicateSortDirection *= -1;
+                } else {
+                    duplicateSortColumn = key;
+                    duplicateSortDirection = 1;
+                }
+                duplicatePage = 1;
+                perbaruiIkonUrutTabel();
+                renderDataGanda();
+                return;
+            }
             if (kolomSortir === key) {
                 arahSortir *= -1;
             } else {
@@ -715,19 +731,25 @@
     }
 
     function perbaruiIkonUrutTabel() {
-        elemen.tableHeaders.forEach(function (header) {
-            const button = header.querySelector(".rkp-sort-button");
-            if (!button) return;
-            const key = button.dataset.sortKey;
-            const arrow = button.querySelector(".rkp-sort-arrow");
-            arrow.textContent = kolomSortir === key
-                ? (arahSortir === 1 ? "↑" : "↓")
-                : "↕";
-            const label = key === "rak" ? "Rak" : (key === "stok" ? "Stok" : "Nama Lama");
-            const urutan = key === "stok" ? (arahSortir === 1 ? "kecil ke besar" : "besar ke kecil") : (arahSortir === 1 ? "A sampai Z" : "Z sampai A");
-            button.setAttribute("aria-label", kolomSortir === key
-                ? label + " terurut " + urutan
-                : "Urutkan " + label + " " + (key === "stok" ? "kecil ke besar" : "A sampai Z"));
+        [
+            { headers: elemen.tableHeaders, column: kolomSortir, direction: arahSortir },
+            { headers: elemen.duplicateTableHeaders, column: duplicateSortColumn, direction: duplicateSortDirection }
+        ].forEach(function (tableState) {
+            tableState.headers.forEach(function (header) {
+                const button = header.querySelector(".rkp-sort-button");
+                if (!button) return;
+                const key = button.dataset.sortKey;
+                const arrow = button.querySelector(".rkp-sort-arrow");
+                const active = tableState.column === key;
+                arrow.textContent = active ? (tableState.direction === 1 ? "↑" : "↓") : "↕";
+                const label = key === "rak" ? "Rak" : (key === "stok" ? "Stok" : "Nama Lama");
+                const urutan = key === "stok"
+                    ? (tableState.direction === 1 ? "kecil ke besar" : "besar ke kecil")
+                    : (tableState.direction === 1 ? "A sampai Z" : "Z sampai A");
+                button.setAttribute("aria-label", active
+                    ? label + " terurut " + urutan
+                    : "Urutkan " + label + " " + (key === "stok" ? "kecil ke besar" : "A sampai Z"));
+            });
         });
     }
 
@@ -1788,7 +1810,20 @@
         const totalHalaman = Math.max(1, Math.ceil(total / BARIS_PER_HALAMAN));
         duplicatePage = Math.min(Math.max(1, duplicatePage), totalHalaman);
         const awal = (duplicatePage - 1) * BARIS_PER_HALAMAN;
-        const potongan = dataGanda.slice(awal, awal + BARIS_PER_HALAMAN);
+        const dataTerurut = duplicateSortColumn
+            ? dataGanda.slice().sort(function (a, b) {
+                const nilaiA = a.product[duplicateSortColumn];
+                const nilaiB = b.product[duplicateSortColumn];
+                if (duplicateSortColumn === "stok") {
+                    return (angkaStokUntukUrut(nilaiA) - angkaStokUntukUrut(nilaiB)) * duplicateSortDirection;
+                }
+                return teks(nilaiA).localeCompare(teks(nilaiB), "id", {
+                    numeric: true,
+                    sensitivity: "base"
+                }) * duplicateSortDirection;
+            })
+            : dataGanda;
+        const potongan = dataTerurut.slice(awal, awal + BARIS_PER_HALAMAN);
         const fragment = document.createDocumentFragment();
 
         if (!potongan.length) {
