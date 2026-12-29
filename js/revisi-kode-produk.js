@@ -51,6 +51,18 @@
 
     const elemen = {
         headerTitle: document.getElementById("rkpHeaderTitle"),
+        duplicateToggle: document.getElementById("rkpDuplicateToggle"),
+        duplicateSection: document.getElementById("rkpDuplicateSection"),
+        duplicateInfo: document.getElementById("rkpDuplicateInfo"),
+        duplicateTable: document.querySelector(".rkp-duplicate-table"),
+        duplicateTableColumns: Array.from(document.querySelectorAll(".rkp-duplicate-table col")),
+        duplicateTableHeaders: Array.from(document.querySelectorAll(".rkp-duplicate-table thead th")),
+        duplicateTableBody: document.getElementById("rkpDuplicateTableBody"),
+        duplicateInputStockCol: document.querySelector("#rkpDuplicateSection .rkp-col-input-stock"),
+        duplicateInputStockHeader: document.querySelector("#rkpDuplicateSection .rkp-input-stock-header"),
+        duplicatePrevPage: document.getElementById("rkpDuplicatePrevPage"),
+        duplicateNextPage: document.getElementById("rkpDuplicateNextPage"),
+        duplicatePageNumber: document.getElementById("rkpDuplicatePageNumber"),
         historyToggle: document.getElementById("rkpHistoryToggle"),
         historyConfirmButton: document.getElementById("rkpHistoryConfirmButton"),
         historySection: document.getElementById("rkpHistorySection"),
@@ -69,6 +81,7 @@
         historyPageNumber: document.getElementById("rkpHistoryPageNumber"),
         uploadToggle: document.getElementById("rkpUploadToggle"),
         uploadPanel: document.getElementById("rkpUploadPanel"),
+        uploadCard: document.querySelector(".rkp-upload-card"),
         resetButton: document.getElementById("rkpResetButton"),
         selectFileButton: document.getElementById("rkpSelectFileButton"),
         file: document.getElementById("rkpExcelInput"),
@@ -152,6 +165,9 @@
 
     let dataProduk = [];
     let dataTampil = [];
+    let dataGanda = [];
+    let indeksProdukGanda = new Set();
+    let jumlahKelompokGanda = 0;
     let daftarRak = [];
     let copiedCells = new Set();
     let completedRows = new Set();
@@ -168,8 +184,10 @@
     let historyColumnMinWidthsDirty = true;
     let halamanAktif = 1;
     let historyPage = 1;
+    let duplicatePage = 1;
     let historyStatusFilter = "all";
     let historyViewOpen = false;
+    let duplicateViewOpen = false;
     let historyRowsFiltered = [];
     let kolomSortir = "";
     let arahSortir = 1;
@@ -216,6 +234,7 @@
         }
 
         elemen.resetButton.addEventListener("click", resetData);
+        elemen.duplicateToggle.addEventListener("click", toggleTampilanDataGanda);
         elemen.historyToggle.addEventListener("click", toggleTampilanRiwayat);
         elemen.historyConfirmButton.addEventListener("click", konfirmasiSeluruhRiwayat);
         elemen.historyStatusFilter.addEventListener("change", function () {
@@ -229,6 +248,12 @@
         });
         elemen.historyNextPage.addEventListener("click", function () {
             pindahHalamanRiwayat(historyPage + 1);
+        });
+        elemen.duplicatePrevPage.addEventListener("click", function () {
+            pindahHalamanDataGanda(duplicatePage - 1);
+        });
+        elemen.duplicateNextPage.addEventListener("click", function () {
+            pindahHalamanDataGanda(duplicatePage + 1);
         });
         elemen.historySummaryDropdown.addEventListener("toggle", simpanPreferensiTampilan);
         elemenTambahStok.confirm.addEventListener("click", konfirmasiTambahStok);
@@ -493,6 +518,14 @@
         document.querySelectorAll("#rkpDataSection .rkp-column-resizer").forEach(function (handle) {
             pasangPengubahLebarKolom(handle);
         });
+        document.querySelectorAll("#rkpDuplicateSection .rkp-column-resizer").forEach(function (handle) {
+            pasangPengubahLebarKolom(handle, {
+                duplicate: true,
+                columns: elemen.duplicateTableColumns,
+                table: elemen.duplicateTable,
+                body: elemen.duplicateTableBody
+            });
+        });
         document.querySelectorAll(".rkp-history-table .rkp-column-resizer").forEach(function (handle) {
             pasangPengubahLebarKolom(handle, {
                 history: true,
@@ -624,7 +657,7 @@
     }
 
     function pasangPembungkusHeaderTabel() {
-        elemen.tableHeaders.concat(elemen.historyTableHeaders).forEach(function (header) {
+        elemen.tableHeaders.concat(elemen.duplicateTableHeaders, elemen.historyTableHeaders).forEach(function (header) {
             if (!header || header.querySelector(".rkp-sort-button, .rkp-header-label")) return;
             const labelNode = Array.from(header.childNodes).find(function (node) {
                 return node.nodeType === Node.TEXT_NODE && node.textContent.trim();
@@ -1010,6 +1043,7 @@
         }
 
         dataProduk = record.rows;
+        bangunIndeksDataGanda();
         copiedCells = new Set(Array.isArray(record.copiedCells) ? record.copiedCells : []);
         completedRows = new Set(Array.isArray(record.completedRows) ? record.completedRows.map(String) : []);
         historyConfirmations = new Map(Array.isArray(record.historyConfirmations) ? record.historyConfirmations : []);
@@ -1136,6 +1170,7 @@
             }
 
             dataProduk = hasil.rows;
+            bangunIndeksDataGanda();
             copiedCells.clear();
             completedRows.clear();
             historyConfirmations.clear();
@@ -1148,6 +1183,7 @@
             const berhasilDisimpan = await simpanDataTersimpan();
             if (!berhasilDisimpan) {
                 dataProduk = [];
+                bangunIndeksDataGanda();
                 fileAktif = "";
                 sheetAktif = "";
                 throw new Error("File berhasil dibaca, tetapi penyimpanan perangkat gagal. Periksa ruang penyimpanan browser.");
@@ -1260,6 +1296,33 @@
 
     function normalisasi(value) {
         return String(value ?? "").trim().toLowerCase();
+    }
+
+    function bangunIndeksDataGanda() {
+        const kelompokKodeBaru = new Map();
+        dataGanda = [];
+        indeksProdukGanda = new Set();
+        jumlahKelompokGanda = 0;
+        duplicatePage = 1;
+
+        dataProduk.forEach(function (product) {
+            const kode = normalisasiHeader(teks(product.kodeBaru));
+            if (!kode || kode === "-") return;
+
+            if (!kelompokKodeBaru.has(kode)) kelompokKodeBaru.set(kode, []);
+            kelompokKodeBaru.get(kode).push(product);
+        });
+
+        kelompokKodeBaru.forEach(function (products) {
+            if (products.length < 2) return;
+
+            const groupIndex = jumlahKelompokGanda;
+            jumlahKelompokGanda += 1;
+            products.forEach(function (product) {
+                dataGanda.push({ product: product, groupIndex: groupIndex });
+                indeksProdukGanda.add(String(product.id));
+            });
+        });
     }
 
     function teks(value) {
@@ -1671,22 +1734,95 @@
         }
 
         historyViewOpen = !historyViewOpen;
-        const uploadCard = document.querySelector(".rkp-upload-card");
-        uploadCard.hidden = historyViewOpen;
-        elemen.dataSection.hidden = historyViewOpen || !dataProduk.length;
+        duplicateViewOpen = false;
+        aturTampilanMenu();
+
+        if (historyViewOpen) {
+            historyPage = 1;
+            renderRiwayat();
+        }
+    }
+
+    function toggleTampilanDataGanda() {
+        if (!dataProduk.length) {
+            showAppAlert("Upload file Excel terlebih dahulu untuk memeriksa kode baru ganda.", {
+                title: "Data Belum Tersedia",
+                type: "info"
+            });
+            return;
+        }
+
+        duplicateViewOpen = !duplicateViewOpen;
+        historyViewOpen = false;
+        aturTampilanMenu();
+
+        if (duplicateViewOpen) renderDataGanda();
+    }
+
+    function aturTampilanMenu() {
+        const menuTerbuka = historyViewOpen || duplicateViewOpen;
+        elemen.uploadCard.hidden = menuTerbuka;
+        elemen.dataSection.hidden = menuTerbuka || !dataProduk.length;
         elemen.historySection.hidden = !historyViewOpen;
-        elemen.headerTitle.textContent = historyViewOpen ? "Riwayat Sudah Update" : "Revisi Kode Produk";
+        elemen.duplicateSection.hidden = !duplicateViewOpen;
+        elemen.headerTitle.textContent = historyViewOpen
+            ? "Riwayat Sudah Update"
+            : (duplicateViewOpen ? "Data Ganda" : "Revisi Kode Produk");
         elemen.historyConfirmButton.hidden = !historyViewOpen;
+
         elemen.historyToggle.setAttribute("aria-label", historyViewOpen ? "Kembali ke daftar produk" : "Buka riwayat sudah update");
         elemen.historyToggle.title = historyViewOpen ? "Kembali" : "Riwayat Sudah Update";
         elemen.historyToggle.innerHTML = historyViewOpen
             ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12" /></svg>'
             : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11a8.5 8.5 0 1 1 2.4 6M3.5 5.5V11h5.5M12 7v5l3.2 2" /></svg>';
 
-        if (historyViewOpen) {
-            historyPage = 1;
-            renderRiwayat();
+        elemen.duplicateToggle.setAttribute("aria-label", duplicateViewOpen ? "Kembali ke daftar produk" : "Buka data ganda");
+        elemen.duplicateToggle.title = duplicateViewOpen ? "Kembali" : "Data Ganda";
+        elemen.duplicateToggle.innerHTML = duplicateViewOpen
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12" /></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="4" width="12" height="14" rx="2" /><path d="M16 20H6a2 2 0 0 1-2-2V8M11 8h6M11 12h6" /></svg>';
+    }
+
+    function renderDataGanda() {
+        const total = dataGanda.length;
+        const totalHalaman = Math.max(1, Math.ceil(total / BARIS_PER_HALAMAN));
+        duplicatePage = Math.min(Math.max(1, duplicatePage), totalHalaman);
+        const awal = (duplicatePage - 1) * BARIS_PER_HALAMAN;
+        const potongan = dataGanda.slice(awal, awal + BARIS_PER_HALAMAN);
+        const fragment = document.createDocumentFragment();
+
+        if (!potongan.length) {
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+            cell.colSpan = 8;
+            cell.className = "rkp-empty-cell";
+            cell.textContent = "Tidak ditemukan kode baru yang mempunyai data ganda.";
+            row.appendChild(cell);
+            fragment.appendChild(row);
+        } else {
+            potongan.forEach(function (item) {
+                fragment.appendChild(buatBarisProduk(item.product, {
+                    duplicateView: true,
+                    groupIndex: item.groupIndex
+                }));
+            });
         }
+
+        elemen.duplicateTableBody.replaceChildren(fragment);
+        elemen.duplicateInfo.textContent = formatAngka(jumlahKelompokGanda) + " kode baru ganda · " + formatAngka(total) + " produk terdampak";
+        elemen.duplicatePageNumber.textContent = "Halaman " + (total ? duplicatePage : 0) + " / " + (total ? totalHalaman : 0);
+        elemen.duplicatePrevPage.disabled = duplicatePage <= 1 || !total;
+        elemen.duplicateNextPage.disabled = duplicatePage >= totalHalaman || !total;
+        aturVisibilitasKolomInputStok();
+    }
+
+    function pindahHalamanDataGanda(halaman) {
+        const totalHalaman = Math.ceil(dataGanda.length / BARIS_PER_HALAMAN);
+        if (halaman < 1 || halaman > totalHalaman) return;
+        duplicatePage = halaman;
+        renderDataGanda();
+        const wrap = elemen.duplicateTableBody.closest(".rkp-table-wrap");
+        if (wrap) wrap.scrollTop = 0;
     }
 
     function ambilDataRiwayat() {
@@ -1848,12 +1984,18 @@
         });
     }
 
-    function buatBarisProduk(product) {
+    function buatBarisProduk(product, opsi) {
+        const konfigurasi = opsi || {};
+        const duplicateView = konfigurasi.duplicateView === true;
         const tr = document.createElement("tr");
         const id = String(product.id);
         const status = statusEfektif(product);
         const rowUpdated = normalisasiHeader(status) === "sudah update";
-        if (rowUpdated) tr.classList.add("rkp-updated-row");
+        if (duplicateView) {
+            tr.classList.add(konfigurasi.groupIndex % 2 === 0 ? "rkp-duplicate-group-yellow" : "rkp-duplicate-group-plain");
+        } else if (rowUpdated) {
+            tr.classList.add("rkp-updated-row");
+        }
 
         const keys = ["kodeLama", "kodeBaru", "namaLama", "inputStok", "stok", "rak", "namaBaru", "status"];
         keys.forEach(function (key, index) {
@@ -1893,7 +2035,10 @@
             } else if (index === 0 || index === 1) {
                 const cellKey = kunciSel(product, key);
                 const copied = copiedCells.has(cellKey);
-                if (copied && !rowUpdated) td.classList.add("rkp-copied-cell");
+                if (!duplicateView && index === 1 && indeksProdukGanda.has(id)) {
+                    td.classList.add("rkp-duplicate-code-cell");
+                }
+                if (!duplicateView && copied && !rowUpdated) td.classList.add("rkp-copied-cell");
                 const button = document.createElement("button");
                 button.type = "button";
                 button.className = "rkp-code-button";
@@ -2202,7 +2347,7 @@
         const cellKey = kunciSel(product, field);
         if (elemen.hiddenCopyToggle.checked) {
             copiedCells.add(cellKey);
-            if (!completedRows.has(String(product.id)) && normalisasiHeader(product.status) !== "sudah update") {
+            if (!cell.closest(".rkp-duplicate-table") && !completedRows.has(String(product.id)) && normalisasiHeader(product.status) !== "sudah update") {
                 cell.classList.add("rkp-copied-cell");
             }
 
@@ -2299,6 +2444,7 @@
             terapkanFilter();
             Promise.all([simpanDataTersimpan(), simpanRiwayatPermanen()]);
             if (historyViewOpen) renderRiwayat();
+            if (duplicateViewOpen) renderDataGanda();
         }
 
         cell.addEventListener("click", function (event) {
@@ -2393,7 +2539,12 @@
         const tampil = elemen.inputStockToggle.checked;
         elemen.inputStockCol.hidden = !tampil;
         elemen.inputStockHeader.hidden = !tampil;
+        elemen.duplicateInputStockCol.hidden = !tampil;
+        elemen.duplicateInputStockHeader.hidden = !tampil;
         elemen.tableBody.querySelectorAll(".rkp-input-stock-cell").forEach(function (cell) {
+            cell.hidden = !tampil;
+        });
+        elemen.duplicateTableBody.querySelectorAll(".rkp-input-stock-cell").forEach(function (cell) {
             cell.hidden = !tampil;
         });
         applyColumnWidths();
@@ -2406,8 +2557,13 @@
             column.style.width = columnWidths[index] + "px";
             if (index !== 3 || elemen.inputStockToggle.checked) totalWidth += columnWidths[index];
         });
+        elemen.duplicateTableColumns.forEach(function (column, index) {
+            column.style.width = columnWidths[index] + "px";
+        });
         elemen.table.style.width = totalWidth + "px";
         elemen.table.style.minWidth = totalWidth + "px";
+        elemen.duplicateTable.style.width = totalWidth + "px";
+        elemen.duplicateTable.style.minWidth = totalWidth + "px";
     }
 
     function applyHistoryColumnWidths() {
@@ -2433,7 +2589,9 @@
         };
         const tableBody = target.body || elemen.tableBody;
         const table = target.table || elemen.table;
-        const columns = target.history ? elemen.historyTableColumns : elemen.tableColumns;
+        const columns = target.history
+            ? elemen.historyTableColumns
+            : (target.duplicate ? elemen.duplicateTableColumns : elemen.tableColumns);
         const saveWidths = target.history
             ? function () { simpanPreferensiTampilan(); }
             : function () {
@@ -2468,11 +2626,20 @@
             function terapkanLebarAktif() {
                 frameId = 0;
                 widths[index] = pendingWidth;
-                columns[index].style.width = pendingWidth.toFixed(2) + "px";
-
-                const totalWidth = tableWidthAwal + (pendingWidth - startWidth);
-                table.style.width = totalWidth.toFixed(2) + "px";
-                table.style.minWidth = totalWidth.toFixed(2) + "px";
+                if (target.history) {
+                    columns[index].style.width = pendingWidth.toFixed(2) + "px";
+                    const totalWidth = tableWidthAwal + (pendingWidth - startWidth);
+                    table.style.width = totalWidth.toFixed(2) + "px";
+                    table.style.minWidth = totalWidth.toFixed(2) + "px";
+                } else {
+                    const totalWidth = tableWidthAwal + (pendingWidth - startWidth);
+                    elemen.tableColumns[index].style.width = pendingWidth.toFixed(2) + "px";
+                    elemen.duplicateTableColumns[index].style.width = pendingWidth.toFixed(2) + "px";
+                    elemen.table.style.width = totalWidth.toFixed(2) + "px";
+                    elemen.table.style.minWidth = totalWidth.toFixed(2) + "px";
+                    elemen.duplicateTable.style.width = totalWidth.toFixed(2) + "px";
+                    elemen.duplicateTable.style.minWidth = totalWidth.toFixed(2) + "px";
+                }
             }
 
             function jadwalkanLebarAktif() {
@@ -2581,6 +2748,7 @@
                 return Math.max(size, context.measureText(cell.textContent.trim()).width + 2);
             }, context.measureText(label).width + 2);
 
+            const widths = getWidths();
             widths[index] = Math.max(getMinimumWidths()[index] || 2, Math.min(520, Math.ceil(maximum)));
             if (target.history) applyHistoryColumnWidths();
             else applyColumnWidths();
@@ -2624,6 +2792,7 @@
 
         dataProduk = [];
         dataTampil = [];
+        bangunIndeksDataGanda();
         daftarRak = [];
         copiedCells.clear();
         completedRows.clear();
@@ -2639,8 +2808,13 @@
         elemen.statusMessage.textContent = "";
         elemen.singleRackWarning.hidden = true;
         elemen.dataSection.hidden = true;
+        duplicateViewOpen = false;
+        historyViewOpen = false;
+        aturTampilanMenu();
         elemen.resetButton.disabled = true;
         elemen.tableBody.replaceChildren();
+        elemen.duplicateTableBody.replaceChildren();
+        renderDataGanda();
         elemen.itemInfo.textContent = "0 dari 0 produk";
         elemen.pageNumber.textContent = "Halaman 0 / 0";
         elemen.rakSearch.value = "";
