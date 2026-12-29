@@ -1001,8 +1001,12 @@ select {
 
 #rkpDataSection .rkp-table th:nth-child(5),
 #rkpDataSection .rkp-table td:nth-child(5),
+#rkpDataSection .rkp-table th:nth-child(6),
+#rkpDataSection .rkp-table td:nth-child(6),
 #rkpDuplicateSection .rkp-table th:nth-child(5),
-#rkpDuplicateSection .rkp-table td:nth-child(5) {
+#rkpDuplicateSection .rkp-table td:nth-child(5),
+#rkpDuplicateSection .rkp-table th:nth-child(6),
+#rkpDuplicateSection .rkp-table td:nth-child(6) {
     text-align: center;
 }
 
@@ -1075,8 +1079,18 @@ select {
     line-height: 1.15;
 }
 
+#rkpDataSection .rkp-table th .rkp-sort-button[data-sort-key="stok"],
+#rkpDataSection .rkp-table th .rkp-sort-button[data-sort-key="rak"],
+#rkpDuplicateSection .rkp-table th .rkp-sort-button[data-sort-key="stok"],
+#rkpDuplicateSection .rkp-table th .rkp-sort-button[data-sort-key="rak"] {
+    justify-content: center;
+    text-align: center;
+}
+
 #rkpDataSection .rkp-table th .rkp-sort-button[data-sort-key="stok"] .rkp-sort-label,
-#rkpDataSection .rkp-table th .rkp-sort-button[data-sort-key="rak"] .rkp-sort-label {
+#rkpDataSection .rkp-table th .rkp-sort-button[data-sort-key="rak"] .rkp-sort-label,
+#rkpDuplicateSection .rkp-table th .rkp-sort-button[data-sort-key="stok"] .rkp-sort-label,
+#rkpDuplicateSection .rkp-table th .rkp-sort-button[data-sort-key="rak"] .rkp-sort-label {
     padding-right: 0;
     text-align: center;
 }
@@ -1143,14 +1157,7 @@ body.rkp-resizing-column * {
     font-variant-numeric: tabular-nums;
 }
 
-#rkpDataSection .rkp-table th:nth-child(4),
-#rkpDataSection .rkp-table td:nth-child(4),
-#rkpDataSection .rkp-table th:nth-child(5),
-#rkpDataSection .rkp-table td:nth-child(5),
-#rkpDataSection .rkp-table th:nth-child(6),
-#rkpDataSection .rkp-table td:nth-child(6) {
-    text-align: center;
-}
+
 
 .rkp-input-stock-cell {
     min-width: 0;
