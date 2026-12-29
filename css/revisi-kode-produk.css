@@ -999,6 +999,13 @@ select {
     overflow-wrap: anywhere;
 }
 
+#rkpDataSection .rkp-table th:nth-child(5),
+#rkpDataSection .rkp-table td:nth-child(5),
+#rkpDuplicateSection .rkp-table th:nth-child(5),
+#rkpDuplicateSection .rkp-table td:nth-child(5) {
+    text-align: center;
+}
+
 .rkp-table th {
     position: relative;
     background: #f8fafc;
