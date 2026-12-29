@@ -14,6 +14,12 @@
             <h1 id="rkpHeaderTitle">Revisi Kode Produk</h1>
             <div class="rkp-header-actions">
                 <button id="rkpHistoryConfirmButton" class="rkp-history-confirm-button" type="button" hidden>Konfirmasi</button>
+                <button id="rkpDuplicateToggle" class="rkp-history-toggle rkp-duplicate-toggle" type="button" aria-label="Buka data ganda" title="Data Ganda">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="8" y="4" width="12" height="14" rx="2" />
+                        <path d="M16 20H6a2 2 0 0 1-2-2V8M11 8h6M11 12h6" />
+                    </svg>
+                </button>
                 <button id="rkpHistoryToggle" class="rkp-history-toggle" type="button" aria-label="Buka riwayat sudah update" title="Riwayat Sudah Update">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M3.5 11a8.5 8.5 0 1 1 2.4 6M3.5 5.5V11h5.5M12 7v5l3.2 2" />
@@ -214,6 +220,50 @@
                     <button id="rkpPrevPage" type="button" disabled aria-label="Halaman sebelumnya">‹</button>
                     <span id="rkpPageNumber">Halaman 0 / 0</span>
                     <button id="rkpNextPage" type="button" disabled aria-label="Halaman berikutnya">›</button>
+                </div>
+            </section>
+        </section>
+
+        <section id="rkpDuplicateSection" class="rkp-duplicate-section" hidden aria-label="Data kode baru ganda">
+            <section class="rkp-card rkp-duplicate-info-card" aria-label="Ringkasan data ganda">
+                <div id="rkpDuplicateInfo" class="rkp-item-info">0 kode baru ganda · 0 produk</div>
+            </section>
+
+            <section class="rkp-card rkp-table-card rkp-duplicate-table-card" aria-label="Daftar produk dengan kode baru ganda">
+                <div class="rkp-table-wrap">
+                    <table class="rkp-table rkp-duplicate-table">
+                        <colgroup>
+                            <col class="rkp-col-code-old">
+                            <col class="rkp-col-code-new">
+                            <col class="rkp-col-name-old">
+                            <col class="rkp-col-input-stock">
+                            <col class="rkp-col-stock">
+                            <col class="rkp-col-rack">
+                            <col class="rkp-col-name-new">
+                            <col class="rkp-col-status">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th scope="col">Kode Lama<span class="rkp-column-resizer" data-column="0" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Kode Baru<span class="rkp-column-resizer" data-column="1" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Nama Lama<span class="rkp-column-resizer" data-column="2" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col" class="rkp-input-stock-header" hidden>Input Stok<span class="rkp-column-resizer" data-column="3" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Stok<span class="rkp-column-resizer" data-column="4" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Rak<span class="rkp-column-resizer" data-column="5" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Nama Baru<span class="rkp-column-resizer" data-column="6" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                                <th scope="col">Status<span class="rkp-column-resizer" data-column="7" title="Tekan dan tahan untuk mengatur lebar kolom"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="rkpDuplicateTableBody">
+                            <tr><td colspan="8" class="rkp-empty-cell">Upload file Excel untuk memeriksa data ganda.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="rkp-pagination">
+                    <button id="rkpDuplicatePrevPage" type="button" disabled aria-label="Halaman data ganda sebelumnya">‹</button>
+                    <span id="rkpDuplicatePageNumber">Halaman 0 / 0</span>
+                    <button id="rkpDuplicateNextPage" type="button" disabled aria-label="Halaman data ganda berikutnya">›</button>
                 </div>
             </section>
         </section>
