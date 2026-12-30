@@ -2,7 +2,7 @@
     "use strict";
 
     const BARIS_PER_HALAMAN = 100;
-    const DURASI_JEDA_PENCARIAN_MS = 3000;
+    const DURASI_BLOK_SEARCH_OTOMATIS_MS = 3000;
     const DB_NAME = "RevisiKodeProdukMandiriDB";
     const DB_VERSION = 1;
     const STORE_NAME = "appState";
@@ -231,9 +231,9 @@
     let rakSementara = null;
     let statusFilter = "all";
     let sedangMembaca = false;
-    let timerPencarian = null;
-    let timerPencarianGanda = null;
-    let timerPencarianRiwayat = null;
+    let timerBlokSearchUtama = null;
+    let timerBlokSearchGanda = null;
+    let timerBlokSearchRiwayat = null;
     const libraryEksporPromises = new Map();
     let fileAktif = "";
     let sheetAktif = "";
@@ -264,6 +264,18 @@
     pasangPembungkusHeaderTabel();
     pasangEventListener();
     pulihkanDataTersimpan();
+
+    function jadwalkanBlokSearchOtomatis(input, timerAktif, setelahJeda) {
+        clearTimeout(timerAktif);
+        const nilaiSaatMengetik = input.value;
+        if (!nilaiSaatMengetik) return null;
+
+        return setTimeout(function () {
+            if (document.activeElement !== input || input.value !== nilaiSaatMengetik) return;
+            input.select();
+            if (typeof setelahJeda === "function") setelahJeda();
+        }, DURASI_BLOK_SEARCH_OTOMATIS_MS);
+    }
 
     /* =========================================
        EVENT LISTENER UTAMA
@@ -320,17 +332,24 @@
         });
         elemen.historySearch.addEventListener("input", function () {
             elemen.historyClearSearch.hidden = !this.value;
-            clearTimeout(timerPencarianRiwayat);
-            timerPencarianRiwayat = setTimeout(function () {
-                historyPage = 1;
-                renderRiwayat();
-                simpanPreferensiTampilan();
-            }, DURASI_JEDA_PENCARIAN_MS);
+            historyPage = 1;
+            renderRiwayat();
+            timerBlokSearchRiwayat = jadwalkanBlokSearchOtomatis(
+                this,
+                timerBlokSearchRiwayat,
+                simpanPreferensiTampilan
+            );
+        });
+        elemen.historySearch.addEventListener("blur", function () {
+            clearTimeout(timerBlokSearchRiwayat);
+            timerBlokSearchRiwayat = null;
+            simpanPreferensiTampilan();
         });
         elemen.historyClearSearch.addEventListener("click", function () {
             elemen.historySearch.value = "";
             elemen.historyClearSearch.hidden = true;
-            clearTimeout(timerPencarianRiwayat);
+            clearTimeout(timerBlokSearchRiwayat);
+            timerBlokSearchRiwayat = null;
             historyPage = 1;
             renderRiwayat();
             simpanPreferensiTampilan();
@@ -350,16 +369,19 @@
         });
         elemen.duplicateSearch.addEventListener("input", function () {
             elemen.duplicateClearSearch.hidden = !this.value;
-            clearTimeout(timerPencarianGanda);
-            timerPencarianGanda = setTimeout(function () {
-                duplicatePage = 1;
-                renderDataGanda();
-            }, DURASI_JEDA_PENCARIAN_MS);
+            duplicatePage = 1;
+            renderDataGanda();
+            timerBlokSearchGanda = jadwalkanBlokSearchOtomatis(this, timerBlokSearchGanda);
+        });
+        elemen.duplicateSearch.addEventListener("blur", function () {
+            clearTimeout(timerBlokSearchGanda);
+            timerBlokSearchGanda = null;
         });
         elemen.duplicateClearSearch.addEventListener("click", function () {
             elemen.duplicateSearch.value = "";
             elemen.duplicateClearSearch.hidden = true;
-            clearTimeout(timerPencarianGanda);
+            clearTimeout(timerBlokSearchGanda);
+            timerBlokSearchGanda = null;
             duplicatePage = 1;
             renderDataGanda();
             elemen.duplicateSearch.focus();
@@ -471,20 +493,25 @@
             searchBaruFokus = false;
             searchMenungguKursor = false;
             this.style.caretColor = "";
+            clearTimeout(timerBlokSearchUtama);
+            timerBlokSearchUtama = null;
+            simpanPreferensiTampilan();
         });
         elemen.search.addEventListener("input", function () {
-            const inputSearch = this;
-            elemen.clearSearch.hidden = !inputSearch.value;
-            clearTimeout(timerPencarian);
-            timerPencarian = setTimeout(function () {
-                halamanAktif = 1;
-                terapkanFilter();
-            }, DURASI_JEDA_PENCARIAN_MS);
+            elemen.clearSearch.hidden = !this.value;
+            halamanAktif = 1;
+            terapkanFilter(false);
+            timerBlokSearchUtama = jadwalkanBlokSearchOtomatis(
+                this,
+                timerBlokSearchUtama,
+                simpanPreferensiTampilan
+            );
         });
         elemen.clearSearch.addEventListener("click", function () {
             elemen.search.value = "";
             elemen.clearSearch.hidden = true;
-            clearTimeout(timerPencarian);
+            clearTimeout(timerBlokSearchUtama);
+            timerBlokSearchUtama = null;
             halamanAktif = 1;
             terapkanFilter();
             elemen.search.focus();
@@ -1932,7 +1959,7 @@
         return normalisasi(gabungan).includes(kata);
     }
 
-    function terapkanFilter() {
+    function terapkanFilter(simpanPreferensi = true) {
         const kata = normalisasi(elemen.search.value);
         dataTampil = dataProduk.filter(function (row) {
             if (!cocokDenganFilterRak(row)) return false;
@@ -1959,7 +1986,7 @@
         halamanAktif = Math.min(Math.max(1, halamanAktif), Math.max(1, totalHalaman));
         tampilkanRingkasan();
         renderTabel();
-        simpanPreferensiTampilan();
+        if (simpanPreferensi) simpanPreferensiTampilan();
     }
 
     function angkaStokUntukUrut(value) {
@@ -3789,8 +3816,12 @@
         stokBaruSumberTersedia = false;
         elemen.duplicateSearch.value = "";
         elemen.duplicateClearSearch.hidden = true;
-        clearTimeout(timerPencarianGanda);
-        clearTimeout(timerPencarianRiwayat);
+        clearTimeout(timerBlokSearchUtama);
+        clearTimeout(timerBlokSearchGanda);
+        clearTimeout(timerBlokSearchRiwayat);
+        timerBlokSearchUtama = null;
+        timerBlokSearchGanda = null;
+        timerBlokSearchRiwayat = null;
         bangunIndeksDataGanda();
         daftarRak = [];
         copiedCells.clear();
