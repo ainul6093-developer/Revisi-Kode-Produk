@@ -2,6 +2,7 @@
     "use strict";
 
     const BARIS_PER_HALAMAN = 100;
+    const DURASI_JEDA_PENCARIAN_MS = 3000;
     const DB_NAME = "RevisiKodeProdukMandiriDB";
     const DB_VERSION = 1;
     const STORE_NAME = "appState";
@@ -10,7 +11,7 @@
     const HISTORY_STORE_KEY = "manualUpdateHistory";
     const HISTORY_FALLBACK_KEY = "rkp.mandiri.history.v1";
     const UI_STATE_KEY = "rkp.mandiri.ui-state.v1";
-    const DEFAULT_COLUMN_WIDTHS = [110, 110, 205, 96, 70, 80, 205, 125];
+    const DEFAULT_COLUMN_WIDTHS = [110, 110, 205, 96, 70, 70, 80, 205, 125];
     const DEFAULT_HISTORY_COLUMN_WIDTHS = [160, 110, 110, 205, 96, 70, 80, 205, 150];
     const DURASI_KEDIP_STOK_MS = 800;
     const JUMLAH_KEDIP_STOK = 5;
@@ -43,7 +44,8 @@
         kodeLama: ["kode lama", "kode lama cabang"],
         kodeBaru: ["kode baru (pakai untuk transaksi)", "kode baru"],
         namaLama: ["nama di cabang", "nama lama", "nama barang lama"],
-        stok: ["stok kode lama", "stok", "stok lama"],
+        stok: ["stok kode lama", "stok lama", "stok"],
+        stokBaru: ["stok kode baru", "stok baru", "stock kode baru", "stock baru"],
         namaBaru: ["nama product pusat", "nama produk pusat", "nama baru", "nama barang baru"],
         rak: ["rak"],
         status: ["status"]
@@ -56,6 +58,19 @@
         printDialogMessage: document.getElementById("rkpPrintDialogMessage"),
         printDialogCancel: document.getElementById("rkpPrintCancel"),
         printDialogConfirm: document.getElementById("rkpPrintConfirm"),
+        printPreviewDialog: document.getElementById("rkpPrintPreviewDialog"),
+        printPreviewPanel: document.querySelector(".rkp-print-preview-panel"),
+        printPreviewMeta: document.getElementById("rkpPrintPreviewMeta"),
+        printPreviewClose: document.getElementById("rkpPrintPreviewClose"),
+        printPreviewBack: document.getElementById("rkpPrintPreviewBack"),
+        printPreviewNow: document.getElementById("rkpPrintNow"),
+        printPreviewContent: document.getElementById("rkpPrintPreviewContent"),
+        printPreviewViewport: document.getElementById("rkpPrintPreviewViewport"),
+        printZoomOut: document.getElementById("rkpPrintZoomOut"),
+        printZoomIn: document.getElementById("rkpPrintZoomIn"),
+        printZoomReset: document.getElementById("rkpPrintZoomReset"),
+        printZoomFit: document.getElementById("rkpPrintZoomFit"),
+        printZoomValue: document.getElementById("rkpPrintZoomValue"),
         duplicateToggle: document.getElementById("rkpDuplicateToggle"),
         duplicateSection: document.getElementById("rkpDuplicateSection"),
         duplicateInfo: document.getElementById("rkpDuplicateInfo"),
@@ -80,9 +95,13 @@
         historyConfirmed: document.getElementById("rkpHistoryConfirmedCount"),
         historyPending: document.getElementById("rkpHistoryPendingCount"),
         historyStatusFilter: document.getElementById("rkpHistoryStatusFilter"),
+        historySearch: document.getElementById("rkpHistorySearchInput"),
+        historyClearSearch: document.getElementById("rkpHistoryClearSearch"),
         historyItemInfo: document.getElementById("rkpHistoryItemInfo"),
         historyTable: document.querySelector(".rkp-history-table"),
         historyTableColumns: Array.from(document.querySelectorAll(".rkp-history-table col")),
+        historyInputStockCol: document.querySelector(".rkp-history-col-input-stock"),
+        historyInputStockHeader: document.querySelector(".rkp-history-table thead th:nth-child(5)"),
         historyTableHeaders: Array.from(document.querySelectorAll(".rkp-history-table thead th")),
         historyTableBody: document.getElementById("rkpHistoryTableBody"),
         historyPrevPage: document.getElementById("rkpHistoryPrevPage"),
@@ -189,8 +208,8 @@
     let timerSimpanInputStok = null;
     let columnWidths = DEFAULT_COLUMN_WIDTHS.slice();
     let historyColumnWidths = DEFAULT_HISTORY_COLUMN_WIDTHS.slice();
-    let columnMinWidths = [2, 2, 2, 18, 2, 2, 2, 2];
-    let historyColumnMinWidths = [2, 2, 2, 2, 18, 2, 2, 2, 2];
+    let columnMinWidths = [14, 14, 14, 44, 14, 14, 14, 14, 14];
+    let historyColumnMinWidths = [14, 14, 14, 14, 44, 14, 14, 14, 14];
     let historyColumnMinWidthsDirty = true;
     let halamanAktif = 1;
     let historyPage = 1;
@@ -214,9 +233,11 @@
     let sedangMembaca = false;
     let timerPencarian = null;
     let timerPencarianGanda = null;
+    let timerPencarianRiwayat = null;
     const libraryEksporPromises = new Map();
     let fileAktif = "";
     let sheetAktif = "";
+    let stokBaruSumberTersedia = false;
     let databasePromise = null;
     let sedangMenampilkanPeringatanRak = false;
 
@@ -226,8 +247,15 @@
     let dialogTimer = null;
     let preferensiTampilan = null;
     let dataCetakTertunda = null;
+    let orientasiCetakTertunda = "portrait";
+    let zoomPratinjauCetak = 100;
+    let jarakAwalZoomSentuh = 0;
+    let nilaiAwalZoomSentuh = 100;
     let akarCetakAktif = null;
+    let akarPratinjauCetak = null;
     let styleHalamanCetak = null;
+    let timerBersihCetak = null;
+    let handlerSetelahCetak = null;
 
     preferensiTampilan = bacaPreferensiTampilan();
     pulihkanPreferensiTampilan();
@@ -252,11 +280,35 @@
 
         elemen.resetButton.addEventListener("click", resetData);
         elemen.printButton.addEventListener("click", bukaKonfirmasiCetak);
-        elemen.printDialogCancel.addEventListener("click", tutupKonfirmasiCetak);
+        elemen.printDialogCancel.addEventListener("click", function () {
+            tutupKonfirmasiCetak(false);
+        });
         elemen.printDialogConfirm.addEventListener("click", konfirmasiCetak);
         elemen.printDialog.addEventListener("click", function (event) {
             if (event.target === elemen.printDialog) tutupKonfirmasiCetak();
         });
+        elemen.printPreviewClose.addEventListener("click", function () {
+            tutupPratinjauCetak(true);
+        });
+        elemen.printPreviewBack.addEventListener("click", kembaliKeKonfirmasiCetak);
+        elemen.printPreviewNow.addEventListener("click", cetakDariPratinjau);
+        elemen.printPreviewDialog.addEventListener("click", function (event) {
+            if (event.target === elemen.printPreviewDialog) tutupPratinjauCetak(true);
+        });
+        elemen.printZoomOut.addEventListener("click", function () {
+            aturZoomPratinjauCetak(zoomPratinjauCetak - 10);
+        });
+        elemen.printZoomIn.addEventListener("click", function () {
+            aturZoomPratinjauCetak(zoomPratinjauCetak + 10);
+        });
+        elemen.printZoomReset.addEventListener("click", function () {
+            aturZoomPratinjauCetak(100);
+        });
+        elemen.printZoomFit.addEventListener("click", aturZoomPratinjauCetakKeLebar);
+        elemen.printPreviewViewport.addEventListener("touchstart", mulaiZoomSentuh, { passive: true });
+        elemen.printPreviewViewport.addEventListener("touchmove", prosesZoomSentuh, { passive: false });
+        elemen.printPreviewViewport.addEventListener("touchend", selesaiZoomSentuh, { passive: true });
+        elemen.printPreviewViewport.addEventListener("touchcancel", selesaiZoomSentuh, { passive: true });
         elemen.duplicateToggle.addEventListener("click", toggleTampilanDataGanda);
         elemen.historyToggle.addEventListener("click", toggleTampilanRiwayat);
         elemen.historyConfirmButton.addEventListener("click", konfirmasiSeluruhRiwayat);
@@ -265,6 +317,24 @@
             historyPage = 1;
             renderRiwayat();
             simpanPreferensiTampilan();
+        });
+        elemen.historySearch.addEventListener("input", function () {
+            elemen.historyClearSearch.hidden = !this.value;
+            clearTimeout(timerPencarianRiwayat);
+            timerPencarianRiwayat = setTimeout(function () {
+                historyPage = 1;
+                renderRiwayat();
+                simpanPreferensiTampilan();
+            }, DURASI_JEDA_PENCARIAN_MS);
+        });
+        elemen.historyClearSearch.addEventListener("click", function () {
+            elemen.historySearch.value = "";
+            elemen.historyClearSearch.hidden = true;
+            clearTimeout(timerPencarianRiwayat);
+            historyPage = 1;
+            renderRiwayat();
+            simpanPreferensiTampilan();
+            elemen.historySearch.focus();
         });
         elemen.historyPrevPage.addEventListener("click", function () {
             pindahHalamanRiwayat(historyPage - 1);
@@ -284,11 +354,12 @@
             timerPencarianGanda = setTimeout(function () {
                 duplicatePage = 1;
                 renderDataGanda();
-            }, 120);
+            }, DURASI_JEDA_PENCARIAN_MS);
         });
         elemen.duplicateClearSearch.addEventListener("click", function () {
             elemen.duplicateSearch.value = "";
             elemen.duplicateClearSearch.hidden = true;
+            clearTimeout(timerPencarianGanda);
             duplicatePage = 1;
             renderDataGanda();
             elemen.duplicateSearch.focus();
@@ -408,11 +479,12 @@
             timerPencarian = setTimeout(function () {
                 halamanAktif = 1;
                 terapkanFilter();
-            }, 120);
+            }, DURASI_JEDA_PENCARIAN_MS);
         });
         elemen.clearSearch.addEventListener("click", function () {
             elemen.search.value = "";
             elemen.clearSearch.hidden = true;
+            clearTimeout(timerPencarian);
             halamanAktif = 1;
             terapkanFilter();
             elemen.search.focus();
@@ -613,9 +685,10 @@
             inputStockVisible: elemen.inputStockToggle.checked,
             search: elemen.search.value,
             columnWidths: columnWidths.slice(),
-            columnOrderVersion: 2,
+            columnOrderVersion: 3,
             historyColumnWidths: historyColumnWidths.slice(),
             historyStatusFilter: historyStatusFilter,
+            historySearch: elemen.historySearch.value,
             historySummaryDropdownOpen: elemen.historySummaryDropdown.open,
             sortColumn: kolomSortir,
             sortDirection: arahSortir,
@@ -645,6 +718,10 @@
             ? preferensiTampilan.historyStatusFilter
             : "all";
         elemen.historyStatusFilter.value = historyStatusFilter;
+        if (typeof preferensiTampilan.historySearch === "string") {
+            elemen.historySearch.value = preferensiTampilan.historySearch;
+        }
+        elemen.historyClearSearch.hidden = !elemen.historySearch.value;
         historyColumnWidths = validasiLebarRiwayat(preferensiTampilan.historyColumnWidths);
 
         modeRak = ["all", "select", "range"].includes(preferensiTampilan.modeRak)
@@ -675,12 +752,16 @@
         elemen.singleRackInput.value = rakTunggalTerpilih;
         elemen.rangeFromInput.value = rakRangeFrom;
         elemen.rangeToInput.value = rakRangeTo;
-        columnWidths = validasiLebarKolom(preferensiTampilan.columnWidths);
-        if (preferensiTampilan.columnOrderVersion !== 2 && Array.isArray(preferensiTampilan.columnWidths) && preferensiTampilan.columnWidths.length === 8) {
-            const nameWidth = columnWidths[5];
-            columnWidths[5] = columnWidths[6];
-            columnWidths[6] = nameWidth;
+        const savedColumnWidths = Array.isArray(preferensiTampilan.columnWidths)
+            ? preferensiTampilan.columnWidths.slice()
+            : DEFAULT_COLUMN_WIDTHS.slice();
+        const versiUrutanKolom = Number(preferensiTampilan.columnOrderVersion) || 1;
+        if (versiUrutanKolom < 2 && savedColumnWidths.length === 8) {
+            const nameWidth = savedColumnWidths[5];
+            savedColumnWidths[5] = savedColumnWidths[6];
+            savedColumnWidths[6] = nameWidth;
         }
+        columnWidths = validasiLebarKolom(savedColumnWidths);
         kolomSortir = ["namaLama", "stok", "rak"].includes(preferensiTampilan.sortColumn)
             ? preferensiTampilan.sortColumn
             : "";
@@ -695,10 +776,10 @@
 
     function pasangPengurutTabel() {
         pasangTombolSortir(elemen.tableHeaders[2], "namaLama", "Nama Lama");
-        pasangTombolSortir(elemen.tableHeaders[4], "stok", "Stok");
-        pasangTombolSortir(elemen.tableHeaders[5], "rak", "Rak");
-        pasangTombolSortir(elemen.duplicateTableHeaders[4], "stok", "Stok", true);
-        pasangTombolSortir(elemen.duplicateTableHeaders[5], "rak", "Rak", true);
+        pasangTombolSortir(elemen.tableHeaders[4], "stok", "Stok Lama");
+        pasangTombolSortir(elemen.tableHeaders[6], "rak", "Rak");
+        pasangTombolSortir(elemen.duplicateTableHeaders[4], "stok", "Stok Lama", true);
+        pasangTombolSortir(elemen.duplicateTableHeaders[6], "rak", "Rak", true);
         perbaruiIkonUrutTabel();
     }
 
@@ -784,7 +865,7 @@
                 const arrow = button.querySelector(".rkp-sort-arrow");
                 const active = tableState.column === key;
                 arrow.textContent = active ? (tableState.direction === 1 ? "↑" : "↓") : "↕";
-                const label = key === "rak" ? "Rak" : (key === "stok" ? "Stok" : "Nama Lama");
+                const label = key === "rak" ? "Rak" : (key === "stok" ? "Stok Lama" : "Nama Lama");
                 const urutan = key === "stok"
                     ? (tableState.direction === 1 ? "kecil ke besar" : "besar ke kecil")
                     : (tableState.direction === 1 ? "A sampai Z" : "Z sampai A");
@@ -869,9 +950,10 @@
             inputStockVisible: elemen.inputStockToggle.checked,
             columnWidths: columnWidths.slice(),
             historyColumnWidths: historyColumnWidths.slice(),
-            columnOrderVersion: 2,
+            columnOrderVersion: 3,
             fileName: fileAktif,
             sheetName: sheetAktif,
+            stokBaruSumberTersedia: stokBaruSumberTersedia,
             savedAt: Date.now()
         };
     }
@@ -1107,6 +1189,11 @@
         }
 
         dataProduk = record.rows;
+        stokBaruSumberTersedia = record.stokBaruSumberTersedia === true ||
+            dataProduk.some(function (row) { return Boolean(teks(row.stokBaru)); });
+        dataProduk.forEach(function (row) {
+            if (!Object.prototype.hasOwnProperty.call(row, "stokBaru")) row.stokBaru = "";
+        });
         bangunIndeksDataGanda();
         copiedCells = new Set(Array.isArray(record.copiedCells) ? record.copiedCells : []);
         completedRows = new Set(Array.isArray(record.completedRows) ? record.completedRows.map(String) : []);
@@ -1144,17 +1231,17 @@
         if (riwayatBerubah || riwayatDisinkronkan) await simpanRiwayatPermanen();
 
         const lebarTersimpan = preferensiTampilan && Array.isArray(preferensiTampilan.columnWidths)
-            ? preferensiTampilan.columnWidths
-            : record.columnWidths;
-        columnWidths = validasiLebarKolom(lebarTersimpan);
+            ? preferensiTampilan.columnWidths.slice()
+            : (Array.isArray(record.columnWidths) ? record.columnWidths.slice() : DEFAULT_COLUMN_WIDTHS.slice());
         const versiUrutanKolom = preferensiTampilan && preferensiTampilan.columnOrderVersion
             ? preferensiTampilan.columnOrderVersion
             : (record.columnOrderVersion || 1);
-        if (versiUrutanKolom !== 2 && Array.isArray(lebarTersimpan) && lebarTersimpan.length === 8) {
-            const nameWidth = columnWidths[5];
-            columnWidths[5] = columnWidths[6];
-            columnWidths[6] = nameWidth;
+        if (versiUrutanKolom < 2 && lebarTersimpan.length === 8) {
+            const nameWidth = lebarTersimpan[5];
+            lebarTersimpan[5] = lebarTersimpan[6];
+            lebarTersimpan[6] = nameWidth;
         }
+        columnWidths = validasiLebarKolom(lebarTersimpan);
         historyColumnWidths = validasiLebarRiwayat(
             preferensiTampilan && Array.isArray(preferensiTampilan.historyColumnWidths)
                 ? preferensiTampilan.historyColumnWidths
@@ -1173,6 +1260,12 @@
         sheetAktif = record.sheetName || "";
         tampilkanDataSetelahBaca();
         aturPanelUpload(false);
+        if (!stokBaruSumberTersedia) {
+            aturStatus(
+                "Data tersimpan berasal dari versi sebelum Stok Baru dibaca. Untuk menampilkan nilai asli dari kolom Excel 'Stok Kode Baru', tekan Reset lalu upload ulang file Excel sumber.",
+                true
+            );
+        }
 
         // Simpan migrasi relasi riwayat ke ID baris terbaru bila dataset punya status manual.
         if (jumlahSebelumSinkron !== completedRows.size) await simpanDataTersimpan();
@@ -1230,10 +1323,11 @@
             const hasil = cariSheetData(workbook);
 
             if (!hasil || !hasil.rows.length) {
-                throw new Error("Sheet data tidak ditemukan. Pastikan file memiliki kolom Kode Lama, Kode Baru, Nama di Cabang, Nama Product Pusat, Stok Kode Lama, Rak, dan Status.");
+                throw new Error("Sheet data tidak ditemukan. Pastikan file memiliki kolom Kode Lama, Kode Baru, Nama di Cabang, Nama Product Pusat, Stok Kode Lama, Rak, dan Status. Kolom Stok Kode Baru (opsional) digunakan untuk menampilkan Stok Baru.");
             }
 
             dataProduk = hasil.rows;
+            stokBaruSumberTersedia = hasil.hasStokBaru === true;
             bangunIndeksDataGanda();
             copiedCells.clear();
             completedRows.clear();
@@ -1247,6 +1341,7 @@
             const berhasilDisimpan = await simpanDataTersimpan();
             if (!berhasilDisimpan) {
                 dataProduk = [];
+                stokBaruSumberTersedia = false;
                 bangunIndeksDataGanda();
                 fileAktif = "";
                 sheetAktif = "";
@@ -1255,11 +1350,19 @@
 
             tampilkanDataSetelahBaca();
             aturPanelUpload(false);
-            aturStatus("", false);
-            await showAppAlert("File berhasil dibaca", {
-                title: "Berhasil",
-                type: "success"
-            });
+            if (stokBaruSumberTersedia) {
+                aturStatus("", false);
+                await showAppAlert("File berhasil dibaca. Nilai Stok Baru diambil dari kolom 'Stok Kode Baru'.", {
+                    title: "Berhasil",
+                    type: "success"
+                });
+            } else {
+                aturStatus("Kolom 'Stok Kode Baru' tidak ditemukan pada sheet yang terbaca. Periksa nama header dan pastikan kolom tersebut berada pada sheet data produk.", true);
+                await showAppAlert("Kolom 'Stok Kode Baru' tidak ditemukan. Nilai Stok Baru belum dapat ditampilkan. Periksa kembali file Excel sumber.", {
+                    title: "Kolom Stok Baru Tidak Ditemukan",
+                    type: "warning"
+                });
+            }
         } catch (error) {
             console.error("Gagal membaca file daftar kode produk:", error);
             aturStatus(error.message || "File Excel gagal dibaca. Periksa kembali format file.", true);
@@ -1277,6 +1380,8 @@
     }
 
     function cariSheetData(workbook) {
+        let hasilTerbaik = null;
+
         for (const sheetName of workbook.SheetNames) {
             const sheet = workbook.Sheets[sheetName];
             const rows = window.XLSX.utils.sheet_to_json(sheet, {
@@ -1288,14 +1393,17 @@
             const headerIndex = cariBarisHeader(rows);
             if (headerIndex < 0) continue;
 
-            const kolom = petakanKolom(rows[headerIndex].map(normalisasiHeader));
+            const kolom = petakanKolom(rows[headerIndex]);
             if (!kolom) continue;
 
+            const hasStokBaru = Number.isInteger(kolom.stokBaru);
             const data = [];
+            let jumlahStokBaruTerisi = 0;
+
             for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex += 1) {
                 const row = rows[rowIndex];
                 const nilai = function (key) {
-                    return teks(row[kolom[key]]);
+                    return Number.isInteger(kolom[key]) ? teks(row[kolom[key]]) : "";
                 };
                 const produk = {
                     id: rowIndex + 1,
@@ -1303,19 +1411,36 @@
                     kodeBaru: nilai("kodeBaru"),
                     namaLama: nilai("namaLama"),
                     stok: nilai("stok"),
+                    stokBaru: nilai("stokBaru"),
                     namaBaru: nilai("namaBaru"),
                     rak: nilai("rak"),
                     status: nilai("status")
                 };
 
-                if (![produk.kodeLama, produk.kodeBaru, produk.namaLama, produk.stok, produk.namaBaru, produk.rak, produk.status].some(Boolean)) continue;
+                if (![produk.kodeLama, produk.kodeBaru, produk.namaLama, produk.stok, produk.stokBaru, produk.namaBaru, produk.rak, produk.status].some(Boolean)) continue;
+                if (produk.stokBaru) jumlahStokBaruTerisi += 1;
                 data.push(produk);
             }
 
-            if (data.length) return { rows: data, sheetName: sheetName };
+            if (!data.length) continue;
+
+            const kandidat = {
+                rows: data,
+                sheetName: sheetName,
+                hasStokBaru: hasStokBaru,
+                jumlahStokBaruTerisi: jumlahStokBaruTerisi
+            };
+
+            if (!hasilTerbaik ||
+                (kandidat.hasStokBaru && !hasilTerbaik.hasStokBaru) ||
+                (kandidat.hasStokBaru === hasilTerbaik.hasStokBaru && kandidat.jumlahStokBaruTerisi > hasilTerbaik.jumlahStokBaruTerisi)) {
+                hasilTerbaik = kandidat;
+            }
+
+            if (hasilTerbaik.hasStokBaru && hasilTerbaik.jumlahStokBaruTerisi > 0) break;
         }
 
-        return null;
+        return hasilTerbaik;
     }
 
     function cariBarisHeader(rows) {
@@ -1342,9 +1467,17 @@
     }
 
     function cariIndeksKolom(header, aliases) {
-        for (const alias of aliases) {
-            const index = header.indexOf(normalisasiHeader(alias));
-            if (index >= 0) return index;
+        const aliasNormal = aliases.map(normalisasiHeader);
+        const aliasRingkas = aliases.map(kunciHeaderKolom);
+
+        for (let index = 0; index < header.length; index += 1) {
+            const namaHeader = normalisasiHeader(header[index]);
+            const namaRingkas = kunciHeaderKolom(header[index]);
+            if (aliasNormal.includes(namaHeader) || aliasRingkas.includes(namaRingkas)) return index;
+
+            if (aliasRingkas.some(function (alias) {
+                return alias === "stokkodebaru" && namaRingkas.startsWith(alias);
+            })) return index;
         }
         return -1;
     }
@@ -1356,6 +1489,10 @@
             .replace(/[\u0300-\u036f]/g, "")
             .replace(/\s+/g, " ")
             .trim();
+    }
+
+    function kunciHeaderKolom(value) {
+        return normalisasiHeader(value).replace(/[^a-z0-9]/g, "");
     }
 
     function normalisasi(value) {
@@ -1787,6 +1924,7 @@
             row.kodeBaru,
             row.namaLama,
             row.stok,
+            row.stokBaru,
             row.namaBaru,
             row.rak,
             statusEfektif(row)
@@ -1839,7 +1977,7 @@
         if (!potongan.length) {
             const row = document.createElement("tr");
             const cell = document.createElement("td");
-            cell.colSpan = 8;
+            cell.colSpan = 9;
             cell.className = "rkp-empty-cell";
             cell.textContent = dataProduk.length ? "Produk tidak ditemukan." : "Upload file Excel untuk menampilkan data.";
             row.appendChild(cell);
@@ -1977,7 +2115,7 @@
         if (!potongan.length) {
             const row = document.createElement("tr");
             const cell = document.createElement("td");
-            cell.colSpan = 8;
+            cell.colSpan = 9;
             cell.className = "rkp-empty-cell";
             cell.textContent = dataProduk.length
                 ? "Tidak ditemukan data ganda yang sesuai pencarian."
@@ -2023,32 +2161,34 @@
 
     function ambilDataUntukCetak() {
         if (historyViewOpen) {
-            const semua = ambilDataRiwayat();
-            const rows = semua.filter(function (item) {
-                if (historyStatusFilter === "confirmed") return Number(item.confirmedAt) > 0;
-                if (historyStatusFilter === "pending") return !(Number(item.confirmedAt) > 0);
-                return true;
-            });
+            const rows = ambilDataRiwayatTersaring();
+            const pencarian = teks(elemen.historySearch.value).trim();
             return {
                 title: "Riwayat Sudah Update",
                 detail: formatAngka(rows.length) + " baris riwayat" +
                     (historyStatusFilter === "all" ? " · Semua status" :
-                        (historyStatusFilter === "confirmed" ? " · Sudah konfirmasi" : " · Belum konfirmasi")),
-                columns: ["Tanggal & Waktu", "Kode Lama", "Kode Baru", "Nama Lama", "Input Stok", "Stok", "Rak", "Nama Baru", "Status"],
+                        (historyStatusFilter === "confirmed" ? " · Sudah konfirmasi" : " · Belum konfirmasi")) +
+                    (pencarian ? " · Pencarian: " + pencarian : ""),
+                columns: ["Tanggal & Waktu", "Kode Lama", "Kode Baru", "Nama Lama"]
+                    .concat(inputStockVisible ? ["Input Stok"] : [])
+                    .concat(["Stok Lama", "Rak", "Nama Baru", "Status"]),
                 rows: rows.map(function (item) {
                     const product = item.product;
+                    const values = [
+                        item.confirmedAt ? formatTanggalWaktu(item.confirmedAt) : "Belum dikonfirmasi",
+                        teks(product.kodeLama),
+                        teks(product.kodeBaru),
+                        teks(product.namaLama)
+                    ];
+                    if (inputStockVisible) values.push(teks(item.inputStock));
+                    values.push(
+                        teks(product.stok),
+                        teks(product.rak),
+                        teks(product.namaBaru),
+                        item.confirmedAt ? "Sudah Konfirmasi" : "Belum Konfirmasi"
+                    );
                     return {
-                        values: [
-                            item.confirmedAt ? formatTanggalWaktu(item.confirmedAt) : "Belum dikonfirmasi",
-                            teks(product.kodeLama),
-                            teks(product.kodeBaru),
-                            teks(product.namaLama),
-                            teks(item.inputStock),
-                            teks(product.stok),
-                            teks(product.rak),
-                            teks(product.namaBaru),
-                            item.confirmedAt ? "Sudah Konfirmasi" : "Belum Konfirmasi"
-                        ],
+                        values: values,
                         pending: !(Number(item.confirmedAt) > 0)
                     };
                 })
@@ -2059,7 +2199,7 @@
             const rows = ambilDataGandaTersaringTerurut();
             const columns = ["Kode Lama", "Kode Baru", "Nama Lama"];
             if (inputStockVisible) columns.push("Input Stok");
-            columns.push("Stok", "Rak", "Nama Baru", "Status");
+            columns.push("Stok Lama", "Stok Baru", "Rak", "Nama Baru", "Status");
             return {
                 title: "Data Ganda Kode Produk",
                 detail: formatAngka(rows.length) + " baris produk · Hasil pencarian saat ini · Seluruh halaman",
@@ -2068,7 +2208,7 @@
                     const product = item.product;
                     const values = [teks(product.kodeLama), teks(product.kodeBaru), teks(product.namaLama)];
                     if (inputStockVisible) values.push(manualStockValues.get(String(product.id)) || "");
-                    values.push(teks(product.stok), teks(product.rak), teks(product.namaBaru), statusEfektif(product));
+                    values.push(teks(product.stok), teks(product.stokBaru) || "-", teks(product.rak), teks(product.namaBaru), statusEfektif(product));
                     return { values: values, groupIndex: item.groupIndex };
                 })
             };
@@ -2077,7 +2217,7 @@
         const rows = dataTampil.slice();
         const columns = ["Kode Lama", "Kode Baru", "Nama Lama"];
         if (inputStockVisible) columns.push("Input Stok");
-        columns.push("Stok", "Rak", "Nama Baru", "Status");
+        columns.push("Stok Lama", "Stok Baru", "Rak", "Nama Baru", "Status");
         return {
             title: "Revisi Kode Produk",
             detail: formatAngka(rows.length) + " baris produk · Mengikuti filter dan pencarian saat ini · Seluruh halaman",
@@ -2085,7 +2225,7 @@
             rows: rows.map(function (product) {
                 const values = [teks(product.kodeLama), teks(product.kodeBaru), teks(product.namaLama)];
                 if (inputStockVisible) values.push(manualStockValues.get(String(product.id)) || "");
-                values.push(teks(product.stok), teks(product.rak), teks(product.namaBaru), statusEfektif(product));
+                values.push(teks(product.stok), teks(product.stokBaru) || "-", teks(product.rak), teks(product.namaBaru), statusEfektif(product));
                 return {
                     values: values,
                     duplicateOld: indeksKodeLamaGanda.has(String(product.id)),
@@ -2106,6 +2246,11 @@
         }
 
         dataCetakTertunda = payload;
+        orientasiCetakTertunda = "portrait";
+        const pilihanPortrait = elemen.printDialog.querySelector(
+            'input[name="rkpPrintOrientation"][value="portrait"]'
+        );
+        if (pilihanPortrait) pilihanPortrait.checked = true;
         elemen.printDialogMessage.textContent = payload.detail + ". Data akan dicetak lengkap, bukan hanya halaman yang sedang terlihat.";
         elemen.printDialog.hidden = false;
         elemen.printDialog.setAttribute("aria-hidden", "false");
@@ -2113,11 +2258,11 @@
         elemen.printDialog.querySelector(".rkp-print-dialog-card").focus();
     }
 
-    function tutupKonfirmasiCetak() {
+    function tutupKonfirmasiCetak(pertahankanData) {
         elemen.printDialog.hidden = true;
         elemen.printDialog.setAttribute("aria-hidden", "true");
         document.body.classList.remove("rkp-print-dialog-open");
-        dataCetakTertunda = null;
+        if (!pertahankanData) dataCetakTertunda = null;
         elemen.printButton.focus();
     }
 
@@ -2128,10 +2273,105 @@
         }
 
         const pilihan = elemen.printDialog.querySelector('input[name="rkpPrintOrientation"]:checked');
-        const orientation = pilihan ? pilihan.value : "landscape";
-        const payload = dataCetakTertunda;
-        tutupKonfirmasiCetak();
-        mulaiCetak(payload, orientation);
+        orientasiCetakTertunda = pilihan ? pilihan.value : "portrait";
+        tutupKonfirmasiCetak(true);
+        bukaPratinjauCetak(dataCetakTertunda, orientasiCetakTertunda);
+    }
+
+    function aturZoomPratinjauCetak(nilai) {
+        zoomPratinjauCetak = Math.max(25, Math.min(150, nilai));
+        elemen.printZoomValue.textContent = zoomPratinjauCetak + "%";
+        elemen.printZoomOut.disabled = zoomPratinjauCetak <= 25;
+        elemen.printZoomIn.disabled = zoomPratinjauCetak >= 150;
+        if (akarPratinjauCetak) {
+            akarPratinjauCetak.style.zoom = String(zoomPratinjauCetak / 100);
+        }
+    }
+
+    function aturZoomPratinjauCetakKeLebar() {
+        if (!akarPratinjauCetak) return;
+        const lebarTersedia = Math.max(1, elemen.printPreviewViewport.clientWidth - 20);
+        const lebarDokumen = akarPratinjauCetak.offsetWidth || 1;
+        const zoomFit = Math.floor((lebarTersedia / lebarDokumen) * 100);
+        aturZoomPratinjauCetak(Math.min(100, Math.max(25, zoomFit)));
+    }
+
+    function hitungJarakSentuh(event) {
+        const pertama = event.touches[0];
+        const kedua = event.touches[1];
+        const selisihX = kedua.clientX - pertama.clientX;
+        const selisihY = kedua.clientY - pertama.clientY;
+        return Math.sqrt((selisihX * selisihX) + (selisihY * selisihY));
+    }
+
+    function mulaiZoomSentuh(event) {
+        if (event.touches.length !== 2) return;
+        jarakAwalZoomSentuh = hitungJarakSentuh(event);
+        nilaiAwalZoomSentuh = zoomPratinjauCetak;
+    }
+
+    function prosesZoomSentuh(event) {
+        if (event.touches.length !== 2 || !jarakAwalZoomSentuh) return;
+        event.preventDefault();
+        const rasio = hitungJarakSentuh(event) / jarakAwalZoomSentuh;
+        const nilaiBaru = Math.round((nilaiAwalZoomSentuh * rasio) / 5) * 5;
+        aturZoomPratinjauCetak(nilaiBaru);
+    }
+
+    function selesaiZoomSentuh(event) {
+        if (event.touches.length < 2) jarakAwalZoomSentuh = 0;
+    }
+
+    function bukaPratinjauCetak(payload, orientation) {
+        tutupPratinjauCetak(false);
+        orientasiCetakTertunda = orientation === "landscape" ? "landscape" : "portrait";
+        akarPratinjauCetak = buatAkarCetak(payload);
+        akarPratinjauCetak.classList.add("rkp-print-preview-document");
+        akarPratinjauCetak.dataset.orientation = orientasiCetakTertunda;
+        elemen.printPreviewContent.replaceChildren(akarPratinjauCetak);
+        elemen.printPreviewMeta.textContent =
+            "A4 " + (orientasiCetakTertunda === "portrait" ? "Portrait" : "Landscape") +
+            " · " + formatAngka(payload.rows.length) + " baris data";
+        elemen.printPreviewDialog.hidden = false;
+        elemen.printPreviewDialog.setAttribute("aria-hidden", "false");
+        document.body.classList.add("rkp-print-preview-open");
+        elemen.printPreviewViewport.scrollTop = 0;
+        elemen.printPreviewViewport.scrollLeft = 0;
+        aturZoomPratinjauCetakKeLebar();
+        elemen.printPreviewPanel.focus();
+    }
+
+    function tutupPratinjauCetak(kembalikanFokus) {
+        if (akarPratinjauCetak) {
+            akarPratinjauCetak.remove();
+            akarPratinjauCetak = null;
+        }
+        elemen.printPreviewDialog.hidden = true;
+        elemen.printPreviewDialog.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("rkp-print-preview-open");
+        if (!kembalikanFokus) return;
+        dataCetakTertunda = null;
+        elemen.printButton.focus();
+    }
+
+    function kembaliKeKonfirmasiCetak() {
+        tutupPratinjauCetak(false);
+        elemen.printDialog.hidden = false;
+        elemen.printDialog.setAttribute("aria-hidden", "false");
+        document.body.classList.add("rkp-print-dialog-open");
+        const pilihan = elemen.printDialog.querySelector(
+            'input[name="rkpPrintOrientation"][value="' + orientasiCetakTertunda + '"]'
+        );
+        if (pilihan) pilihan.checked = true;
+        elemen.printDialog.querySelector(".rkp-print-dialog-card").focus();
+    }
+
+    function cetakDariPratinjau() {
+        if (!dataCetakTertunda || !akarPratinjauCetak) {
+            tutupPratinjauCetak(true);
+            return;
+        }
+        mulaiCetak(dataCetakTertunda, orientasiCetakTertunda);
     }
 
     function buatAkarCetak(payload) {
@@ -2155,6 +2395,7 @@
         payload.columns.forEach(function (label) {
             const cell = document.createElement("th");
             cell.textContent = label;
+            if (["Stok Lama", "Stok Baru", "Rak"].includes(label)) cell.classList.add("rkp-print-center");
             headerRow.appendChild(cell);
         });
         thead.appendChild(headerRow);
@@ -2172,8 +2413,11 @@
             item.values.forEach(function (value, index) {
                 const cell = document.createElement("td");
                 cell.textContent = teks(value);
-                if (item.duplicateOld && index === 0) cell.classList.add("rkp-print-duplicate-code");
-                if (item.duplicateNew && index === 1) cell.classList.add("rkp-print-duplicate-code");
+                if (["Stok Lama", "Stok Baru", "Rak"].includes(payload.columns[index])) {
+                    cell.classList.add("rkp-print-center");
+                }
+                if (item.duplicateOld && payload.columns[index] === "Kode Lama") cell.classList.add("rkp-print-duplicate-code");
+                if (item.duplicateNew && payload.columns[index] === "Kode Baru") cell.classList.add("rkp-print-duplicate-code");
                 row.appendChild(cell);
             });
             fragment.appendChild(row);
@@ -2181,11 +2425,18 @@
         tbody.appendChild(fragment);
         table.appendChild(tbody);
         root.appendChild(table);
-        document.body.appendChild(root);
         return root;
     }
 
     function bersihkanTampilanCetak() {
+        if (timerBersihCetak) {
+            clearTimeout(timerBersihCetak);
+            timerBersihCetak = null;
+        }
+        if (handlerSetelahCetak) {
+            window.removeEventListener("afterprint", handlerSetelahCetak);
+            handlerSetelahCetak = null;
+        }
         document.body.classList.remove("rkp-printing");
         if (akarCetakAktif) {
             akarCetakAktif.remove();
@@ -2195,6 +2446,14 @@
             styleHalamanCetak.remove();
             styleHalamanCetak = null;
         }
+        if (akarPratinjauCetak) {
+            akarPratinjauCetak.remove();
+            akarPratinjauCetak = null;
+        }
+        elemen.printPreviewDialog.hidden = true;
+        elemen.printPreviewDialog.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("rkp-print-preview-open");
+        dataCetakTertunda = null;
     }
 
     function mulaiCetak(payload, orientation) {
@@ -2206,18 +2465,25 @@
             return;
         }
 
+        const akarPratinjau = akarPratinjauCetak;
+        akarPratinjauCetak = null;
         bersihkanTampilanCetak();
-        akarCetakAktif = buatAkarCetak(payload);
+        akarCetakAktif = akarPratinjau || buatAkarCetak(payload);
+        akarCetakAktif.classList.remove("rkp-print-preview-document");
+        akarCetakAktif.removeAttribute("data-orientation");
+        akarCetakAktif.style.zoom = "";
+        document.body.appendChild(akarCetakAktif);
         styleHalamanCetak = document.createElement("style");
         styleHalamanCetak.id = "rkpPrintPageStyle";
         styleHalamanCetak.textContent = "@page { size: A4 " + (orientation === "portrait" ? "portrait" : "landscape") + "; margin: 8mm; }";
         document.head.appendChild(styleHalamanCetak);
         document.body.classList.add("rkp-printing");
-        window.addEventListener("afterprint", bersihkanTampilanCetak, { once: true });
+        handlerSetelahCetak = bersihkanTampilanCetak;
+        window.addEventListener("afterprint", handlerSetelahCetak, { once: true });
 
         try {
             window.print();
-            setTimeout(bersihkanTampilanCetak, 500);
+            timerBersihCetak = setTimeout(bersihkanTampilanCetak, 60000);
         } catch (error) {
             bersihkanTampilanCetak();
             showAppAlert("Browser gagal membuka dialog cetak. Coba gunakan browser lain.", {
@@ -2236,7 +2502,8 @@
 
         if (inputStockVisible) kolom.push({ key: "inputStok", label: "Input Stok", width: 14 });
         kolom.push(
-            { key: "stok", label: "Stok", width: 10 },
+            { key: "stok", label: "Stok Lama", width: 10 },
+            { key: "stokBaru", label: "Stok Baru", width: 10 },
             { key: "rak", label: "Rak", width: 12 },
             { key: "namaBaru", label: "Nama Baru", width: 30 },
             { key: "status", label: "Status", width: 18 }
@@ -2503,6 +2770,27 @@
             });
     }
 
+    function cocokDenganPencarianRiwayat(item, kata) {
+        if (!kata) return true;
+        const statusRiwayat = Number(item.confirmedAt) > 0 ? "sudah konfirmasi" : "belum konfirmasi";
+        const nilaiTambahan = [
+            item.inputStock,
+            item.confirmedAt ? formatTanggalWaktu(item.confirmedAt) : "belum dikonfirmasi",
+            statusRiwayat
+        ].join(" ");
+        return cocokDenganPencarianProduk(item.product, kata) || normalisasi(nilaiTambahan).includes(kata);
+    }
+
+    function ambilDataRiwayatTersaring(daftarRiwayat) {
+        const kata = normalisasi(elemen.historySearch.value);
+        const sumber = Array.isArray(daftarRiwayat) ? daftarRiwayat : ambilDataRiwayat();
+        return sumber.filter(function (item) {
+            if (historyStatusFilter === "confirmed" && !(Number(item.confirmedAt) > 0)) return false;
+            if (historyStatusFilter === "pending" && Number(item.confirmedAt) > 0) return false;
+            return cocokDenganPencarianRiwayat(item, kata);
+        });
+    }
+
     function renderRiwayat() {
         const semua = ambilDataRiwayat();
         const totalConfirmed = semua.filter(function (item) { return Number(item.confirmedAt) > 0; }).length;
@@ -2513,11 +2801,7 @@
         elemen.historyPending.textContent = formatAngka(totalPending);
         elemen.historyConfirmButton.disabled = totalPending === 0;
 
-        historyRowsFiltered = semua.filter(function (item) {
-            if (historyStatusFilter === "confirmed") return Number(item.confirmedAt) > 0;
-            if (historyStatusFilter === "pending") return !(Number(item.confirmedAt) > 0);
-            return true;
-        });
+        historyRowsFiltered = ambilDataRiwayatTersaring(semua);
 
         const total = historyRowsFiltered.length;
         const totalHalaman = Math.max(1, Math.ceil(total / BARIS_PER_HALAMAN));
@@ -2529,11 +2813,13 @@
         if (!potongan.length) {
             const row = document.createElement("tr");
             const cell = document.createElement("td");
-            cell.colSpan = 9;
+            cell.colSpan = inputStockVisible ? 9 : 8;
             cell.className = "rkp-empty-cell";
-            cell.textContent = semua.length
-                ? "Tidak ada produk pada filter status ini."
-                : "Belum ada produk yang ditandai sudah update oleh pengguna.";
+            cell.textContent = !semua.length
+                ? "Belum ada produk yang ditandai sudah update oleh pengguna."
+                : (elemen.historySearch.value.trim()
+                    ? "Tidak ditemukan riwayat yang sesuai pencarian."
+                    : "Tidak ada produk pada filter status ini.");
             row.appendChild(cell);
             fragment.appendChild(row);
         } else {
@@ -2574,6 +2860,10 @@
             const cell = document.createElement("td");
             cell.appendChild(buatTeksSel(value));
             if (index === 0 && !value) cell.classList.add("rkp-history-date-empty");
+            if (index === 4) {
+                cell.classList.add("rkp-history-input-stock-cell");
+                cell.hidden = !inputStockVisible;
+            }
             if (index === 8) cell.classList.add("rkp-history-status-text");
             tr.appendChild(cell);
         });
@@ -2661,10 +2951,10 @@
             tr.classList.add("rkp-updated-row");
         }
 
-        const keys = ["kodeLama", "kodeBaru", "namaLama", "inputStok", "stok", "rak", "namaBaru", "status"];
+        const keys = ["kodeLama", "kodeBaru", "namaLama", "inputStok", "stok", "stokBaru", "rak", "namaBaru", "status"];
         keys.forEach(function (key, index) {
             const td = document.createElement("td");
-            const value = index === 7 ? status : (teks(product[key]) || "-");
+            const value = index === 8 ? status : (teks(product[key]) || "-");
             if (index === 3) {
                 td.className = "rkp-input-stock-cell";
                 td.hidden = !inputStockVisible;
@@ -2716,7 +3006,7 @@
             } else if (index === 2) {
                 td.appendChild(buatTeksSel(value));
                 pasangDoubleTapNamaLama(td, product);
-            } else if (index === 7) {
+            } else if (index === 8) {
                 const badge = document.createElement("span");
                 badge.className = "rkp-status-badge " + kelasStatus(status);
                 badge.appendChild(buatTeksSel(value));
@@ -3157,14 +3447,14 @@
     }
 
     /* =========================================
-       PENGATURAN LEBAR KOLOM — BATAS MAKSIMAL DUA BARIS
+       PENGATURAN LEBAR KOLOM DAN ISI PENUH
     ========================================= */
     function hitungBatasMinimumKolom(headers, table) {
         return headers.map(function (header, columnIndex) {
-            const kolomInputStok = table === elemen.table
-                ? columnIndex === 3
-                : columnIndex === 4;
-            return kolomInputStok ? 18 : 2;
+            const kolomInputStok = table === elemen.historyTable
+                ? columnIndex === 4
+                : columnIndex === 3;
+            return kolomInputStok ? 44 : 14;
         });
     }
 
@@ -3183,6 +3473,7 @@
         if (!Array.isArray(values)) return DEFAULT_COLUMN_WIDTHS.slice();
         const widths = values.slice();
         if (widths.length === 7) widths.splice(3, 0, DEFAULT_COLUMN_WIDTHS[3]);
+        if (widths.length === 8) widths.splice(5, 0, DEFAULT_COLUMN_WIDTHS[5]);
         if (widths.length !== DEFAULT_COLUMN_WIDTHS.length) return DEFAULT_COLUMN_WIDTHS.slice();
         return widths.map(function (value, index) {
             const width = Number(value);
@@ -3208,13 +3499,19 @@
         elemen.inputStockHeader.hidden = !tampil;
         elemen.duplicateInputStockCol.hidden = !tampil;
         elemen.duplicateInputStockHeader.hidden = !tampil;
+        elemen.historyInputStockCol.hidden = !tampil;
+        elemen.historyInputStockHeader.hidden = !tampil;
         elemen.tableBody.querySelectorAll(".rkp-input-stock-cell").forEach(function (cell) {
             cell.hidden = !tampil;
         });
         elemen.duplicateTableBody.querySelectorAll(".rkp-input-stock-cell").forEach(function (cell) {
             cell.hidden = !tampil;
         });
+        elemen.historyTableBody.querySelectorAll(".rkp-history-input-stock-cell").forEach(function (cell) {
+            cell.hidden = !tampil;
+        });
         applyColumnWidths();
+        applyHistoryColumnWidths();
     }
 
     function applyColumnWidths() {
@@ -3238,7 +3535,7 @@
         let totalWidth = 0;
         elemen.historyTableColumns.forEach(function (column, index) {
             column.style.width = historyColumnWidths[index] + "px";
-            totalWidth += historyColumnWidths[index];
+            if (index !== 4 || elemen.inputStockToggle.checked) totalWidth += historyColumnWidths[index];
         });
         elemen.historyTable.style.width = totalWidth + "px";
         elemen.historyTable.style.minWidth = totalWidth + "px";
@@ -3267,7 +3564,7 @@
             };
 
         if (!header || !Number.isInteger(index) || !columns[index]) return;
-        header.title = "Tekan dan tahan header, lalu geser kiri atau kanan. Isi sel dibatasi maksimal dua baris.";
+        header.title = "Tekan dan tahan header, lalu geser kiri atau kanan. Isi kolom ditampilkan penuh; judul header boleh terpotong.";
 
         header.addEventListener("pointerdown", function (event) {
             if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -3400,23 +3697,53 @@
         header.addEventListener("dblclick", function (event) {
             if (event.target.closest(".rkp-sort-button")) return;
             event.preventDefault();
-            const cells = Array.from(tableBody.querySelectorAll("tr"))
-                .filter(function (row) { return !row.querySelector(".rkp-empty-cell"); })
-                .map(function (row) { return row.children[index]; })
-                .filter(Boolean);
+
+            const sumber = target.history
+                ? historyRowsFiltered
+                : (target.duplicate ? dataGanda : dataTampil);
+            const sampleCell = tableBody.querySelector("td") || table.querySelector("td");
             const canvas = document.createElement("canvas");
             const context = canvas.getContext("2d");
-            context.font = getComputedStyle(header).font;
-            const sortButton = header.querySelector(".rkp-sort-button");
-            const sortLabel = sortButton && sortButton.querySelector(".rkp-sort-label");
-            const headerLabel = header.querySelector(".rkp-header-label");
-            const label = sortLabel ? sortLabel.textContent.trim() : (headerLabel ? headerLabel.textContent.trim() : header.textContent.replace(/[↑↓↕]/g, "").trim());
-            const maximum = cells.reduce(function (size, cell) {
-                return Math.max(size, context.measureText(cell.textContent.trim()).width + 2);
-            }, context.measureText(label).width + 2);
+            context.font = getComputedStyle(sampleCell || header).font;
+            const maximum = sumber.reduce(function (size, item) {
+                const product = target.history ? item.product : (target.duplicate ? item.product : item);
+                if (!product) return size;
+
+                let value = "";
+                if (target.history) {
+                    const nilaiRiwayat = [
+                        item.confirmedAt ? formatTanggalWaktu(item.confirmedAt) : "",
+                        product.kodeLama,
+                        product.kodeBaru,
+                        product.namaLama,
+                        item.inputStock,
+                        product.stok,
+                        product.rak,
+                        product.namaBaru,
+                        Number(item.confirmedAt) > 0 ? "Sudah Konfirmasi" : "Belum Konfirmasi"
+                    ];
+                    value = nilaiRiwayat[index];
+                } else {
+                    const nilaiProduk = [
+                        product.kodeLama,
+                        product.kodeBaru,
+                        product.namaLama,
+                        manualStockValues.get(String(product.id)) || "",
+                        product.stok,
+                        product.stokBaru,
+                        product.rak,
+                        product.namaBaru,
+                        statusEfektif(product)
+                    ];
+                    value = nilaiProduk[index];
+                }
+
+                return Math.max(size, context.measureText(teks(value)).width + 2);
+            }, 0);
 
             const widths = getWidths();
-            widths[index] = Math.max(getMinimumWidths()[index] || 2, Math.min(520, Math.ceil(maximum)));
+            const minimum = getMinimumWidths()[index] || 2;
+            widths[index] = Math.max(minimum, Math.min(520, Math.ceil(maximum)));
             if (target.history) applyHistoryColumnWidths();
             else applyColumnWidths();
             saveWidths();
@@ -3459,9 +3786,11 @@
 
         dataProduk = [];
         dataTampil = [];
+        stokBaruSumberTersedia = false;
         elemen.duplicateSearch.value = "";
         elemen.duplicateClearSearch.hidden = true;
         clearTimeout(timerPencarianGanda);
+        clearTimeout(timerPencarianRiwayat);
         bangunIndeksDataGanda();
         daftarRak = [];
         copiedCells.clear();
@@ -3681,6 +4010,11 @@
     }
 
     document.addEventListener("keydown", function (event) {
+        if (!elemen.printPreviewDialog.hidden && event.key === "Escape") {
+            event.preventDefault();
+            tutupPratinjauCetak(true);
+            return;
+        }
         if (!elemen.printDialog.hidden && event.key === "Escape") {
             event.preventDefault();
             tutupKonfirmasiCetak();
