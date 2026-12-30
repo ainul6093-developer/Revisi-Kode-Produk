@@ -982,6 +982,10 @@ select {
     width: 7%;
 }
 
+.rkp-col-stock-new {
+    width: 7%;
+}
+
 .rkp-col-rack {
     width: 8%;
 }
@@ -1012,10 +1016,14 @@ select {
 #rkpDataSection .rkp-table td:nth-child(5),
 #rkpDataSection .rkp-table th:nth-child(6),
 #rkpDataSection .rkp-table td:nth-child(6),
+#rkpDataSection .rkp-table th:nth-child(7),
+#rkpDataSection .rkp-table td:nth-child(7),
 #rkpDuplicateSection .rkp-table th:nth-child(5),
 #rkpDuplicateSection .rkp-table td:nth-child(5),
 #rkpDuplicateSection .rkp-table th:nth-child(6),
-#rkpDuplicateSection .rkp-table td:nth-child(6) {
+#rkpDuplicateSection .rkp-table td:nth-child(6),
+#rkpDuplicateSection .rkp-table th:nth-child(7),
+#rkpDuplicateSection .rkp-table td:nth-child(7) {
     text-align: center;
 }
 
@@ -1065,8 +1073,7 @@ select {
 }
 
 .rkp-sort-label,
-.rkp-header-label,
-.rkp-cell-text {
+.rkp-header-label {
     display: -webkit-box;
     min-width: 0;
     max-height: 2.3em;
@@ -1077,6 +1084,16 @@ select {
     line-clamp: 2;
     overflow-wrap: anywhere;
     word-break: break-all;
+    white-space: normal;
+}
+
+.rkp-cell-text {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    word-break: normal;
     white-space: normal;
 }
 
@@ -1162,7 +1179,8 @@ body.rkp-resizing-column * {
 .rkp-table td:nth-child(1),
 .rkp-table td:nth-child(2),
 .rkp-table td:nth-child(5),
-.rkp-table td:nth-child(6) {
+.rkp-table td:nth-child(6),
+.rkp-table td:nth-child(7) {
     font-variant-numeric: tabular-nums;
 }
 
@@ -1221,7 +1239,7 @@ body.rkp-resizing-column * {
     -webkit-touch-callout: none;
     display: block;
     width: 100%;
-    min-width: 0;
+    min-width: 42px;
     max-width: 100%;
     height: 32px;
     padding: 2px 0;
@@ -1268,6 +1286,7 @@ body.rkp-resizing-column * {
 
 .rkp-status-badge .rkp-cell-text {
     width: 100%;
+    flex: 1 1 auto;
 }
 
 .rkp-updated-row td {
@@ -1327,11 +1346,10 @@ body.rkp-resizing-column * {
     display: inline-flex;
     min-width: 0;
     max-width: 100%;
-    max-height: calc(2.4em + 4px);
     min-height: 18px;
-    align-items: center;
+    align-items: stretch;
     padding: 1px;
-    overflow: hidden;
+    overflow: visible;
     border: 1px solid #56636e;
     border-radius: 7px;
     background: #c4cbd2;
@@ -1526,6 +1544,12 @@ body.rkp-resizing-column * {
     align-items: end;
     justify-content: space-between;
     gap: 12px;
+}
+
+.rkp-history-search-wrap {
+    flex: 1 1 260px;
+    min-width: 0;
+    margin-top: 0;
 }
 
 .rkp-history-status-filter {
@@ -1790,6 +1814,11 @@ body.app-dialog-open {
         align-items: stretch;
         flex-direction: column;
         gap: 8px;
+    }
+
+    .rkp-history-search-wrap {
+        flex: 1 1 auto;
+        width: 100%;
     }
 
     .rkp-duplicate-toolbar {
@@ -2234,8 +2263,306 @@ body.rkp-print-dialog-open {
     overflow: hidden;
 }
 
+/* Dokumen bersama untuk pratinjau layar dan hasil cetak. */
 .rkp-print-root {
     display: none;
+    box-sizing: border-box;
+    color: #202a32;
+    background: #fff;
+    font-family: Arial, sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.rkp-print-root h1 {
+    margin: 0 0 3mm;
+    color: #245b82;
+    font-size: 16pt;
+    line-height: 1.2;
+}
+
+.rkp-print-root .rkp-print-detail {
+    margin: 0 0 4mm;
+    color: #596873;
+    font-size: 8pt;
+}
+
+.rkp-print-root .rkp-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 7pt;
+}
+
+.rkp-print-root .rkp-print-table th,
+.rkp-print-root .rkp-print-table td {
+    padding: 2mm 1.2mm;
+    border: .2mm solid #cbd5dc;
+    vertical-align: middle;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    white-space: normal;
+}
+
+.rkp-print-root .rkp-print-table th {
+    background: #245b82 !important;
+    color: #fff !important;
+    font-weight: 700;
+    text-align: center;
+}
+
+.rkp-print-root .rkp-print-table th.rkp-print-center,
+.rkp-print-root .rkp-print-table td.rkp-print-center {
+    text-align: center !important;
+}
+
+.rkp-print-root .rkp-print-table thead {
+    display: table-header-group;
+}
+
+.rkp-print-root .rkp-print-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+
+.rkp-print-root .rkp-print-group-yellow td {
+    background: #fff1bd !important;
+}
+
+.rkp-print-root .rkp-print-group-plain td {
+    background: #fff !important;
+}
+
+.rkp-print-root .rkp-print-duplicate-code {
+    background: #fff1bd !important;
+    font-weight: 700;
+}
+
+.rkp-print-root .rkp-print-pending-row td {
+    background: #fff4e5 !important;
+}
+
+.rkp-print-preview-open {
+    overflow: hidden;
+}
+
+.rkp-print-preview-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1010;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 0;
+    background: #e8edf2;
+}
+
+.rkp-print-preview-backdrop[hidden] {
+    display: none !important;
+}
+
+.rkp-print-preview-panel {
+    display: flex;
+    width: min(100%, 1200px);
+    min-width: 0;
+    max-height: 100%;
+    flex-direction: column;
+    outline: none;
+    background: #f0f3f6;
+}
+
+.rkp-print-preview-header {
+    display: flex;
+    min-height: 60px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #dce3e9;
+    background: #fff;
+}
+
+.rkp-print-preview-heading h2 {
+    margin: 0;
+    color: #23313b;
+    font-size: 17px;
+    line-height: 1.25;
+}
+
+.rkp-print-preview-heading p {
+    margin: 4px 0 0;
+    color: #687783;
+    font-size: 12px;
+}
+
+.rkp-print-preview-close {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    place-items: center;
+    border: 0;
+    border-radius: 10px;
+    background: #edf2f6;
+    color: #34434e;
+    font-size: 25px;
+    cursor: pointer;
+}
+
+.rkp-print-preview-toolbar {
+    display: flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-bottom: 1px solid #dce3e9;
+    background: #fff;
+}
+
+.rkp-print-preview-toolbar button {
+    min-width: 36px;
+    min-height: 34px;
+    padding: 5px 10px;
+    border: 1px solid #d7e0e7;
+    border-radius: 8px;
+    background: #fff;
+    color: #294252;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rkp-print-preview-toolbar button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+.rkp-print-preview-toolbar span {
+    min-width: 48px;
+    color: #34434d;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.rkp-print-preview-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 16px 12px 24px;
+    overscroll-behavior: contain;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+
+.rkp-print-preview-content {
+    display: flex;
+    min-width: max-content;
+    min-height: 100%;
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.rkp-print-preview-document {
+    display: block;
+    flex: 0 0 auto;
+    margin: 0 auto;
+    padding: 8mm;
+    border: 1px solid #d5dce2;
+    background: #fff;
+    box-shadow: 0 3px 16px rgba(31, 45, 56, .16);
+    transform-origin: top center;
+}
+
+.rkp-print-preview-document[data-orientation="portrait"] {
+    width: 210mm;
+    min-height: 297mm;
+}
+
+.rkp-print-preview-document[data-orientation="landscape"] {
+    width: 297mm;
+    min-height: 210mm;
+}
+
+.rkp-print-preview-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid #dce3e9;
+    background: #fff;
+}
+
+.rkp-print-preview-footer button {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rkp-print-preview-back {
+    background: #edf1f4;
+    color: #43525e;
+}
+
+.rkp-print-preview-submit {
+    background: #1976d2;
+    color: #fff;
+}
+
+.rkp-print-preview-submit svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (max-width: 480px) {
+    .rkp-print-preview-header {
+        min-height: 54px;
+        padding: 8px 12px;
+    }
+
+    .rkp-print-preview-heading h2 {
+        font-size: 15px;
+    }
+
+    .rkp-print-preview-toolbar {
+        gap: 7px;
+    }
+
+    .rkp-print-preview-toolbar button {
+        padding: 5px 8px;
+    }
+
+    .rkp-print-preview-viewport {
+        padding: 12px 8px 18px;
+    }
+
+    .rkp-print-preview-footer {
+        gap: 8px;
+        padding-right: 10px;
+        padding-left: 10px;
+    }
+
+    .rkp-print-preview-footer button {
+        flex: 1 1 0;
+        padding: 8px 10px;
+        font-size: 12px;
+    }
 }
 
 @media print {
@@ -2248,68 +2575,7 @@ body.rkp-print-dialog-open {
         width: 100%;
         margin: 0;
         padding: 0;
-        color: #202a32;
         background: #fff;
-        font-family: Arial, sans-serif;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-
-    #rkpPrintRoot h1 {
-        margin: 0 0 3mm;
-        color: #245b82;
-        font-size: 16pt;
-        line-height: 1.2;
-    }
-
-    #rkpPrintRoot .rkp-print-detail {
-        margin: 0 0 4mm;
-        color: #596873;
-        font-size: 8pt;
-    }
-
-    #rkpPrintRoot .rkp-print-table {
-        width: 100%;
-        border-collapse: collapse;
-        table-layout: auto;
-        font-size: 7pt;
-    }
-
-    #rkpPrintRoot .rkp-print-table th,
-    #rkpPrintRoot .rkp-print-table td {
-        padding: 2mm 1.2mm;
-        border: .2mm solid #cbd5dc;
-        vertical-align: middle;
-        overflow-wrap: anywhere;
-    }
-
-    #rkpPrintRoot .rkp-print-table th {
-        background: #245b82 !important;
-        color: #fff !important;
-        font-weight: 700;
-        text-align: center;
-    }
-
-    #rkpPrintRoot .rkp-print-table tr {
-        break-inside: avoid;
-        page-break-inside: avoid;
-    }
-
-    #rkpPrintRoot .rkp-print-group-yellow td {
-        background: #fff1bd !important;
-    }
-
-    #rkpPrintRoot .rkp-print-group-plain td {
-        background: #fff !important;
-    }
-
-    #rkpPrintRoot .rkp-print-duplicate-code {
-        background: #fff1bd !important;
-        font-weight: 700;
-    }
-
-    #rkpPrintRoot .rkp-print-pending-row td {
-        background: #fff4e5 !important;
     }
 }
 
